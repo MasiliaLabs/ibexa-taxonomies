@@ -1,0 +1,4 @@
+# The REST routes of the taxonomies: import them with the prefix of the REST API (%ibexa.rest.path_prefix%).
+masilia_ibexa_taxonomies_rest:
+    resource: '../../Rest/Controller/'
+    type: attribute

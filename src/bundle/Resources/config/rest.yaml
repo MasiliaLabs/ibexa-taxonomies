@@ -1,0 +1,37 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    Masilia\Bundle\IbexaTaxonomies\Rest\Controller\:
+        resource: '../../Rest/Controller/'
+        parent: Ibexa\Rest\Server\Controller
+        autowire: true
+        autoconfigure: true
+        tags:
+            - controller.service_arguments
+
+    Masilia\IbexaTaxonomies\Rest\Visitor\TaxonomyEntryVisitor:
+        parent: Ibexa\Contracts\Rest\Output\ValueObjectVisitor
+        tags:
+            - { name: ibexa.rest.output.value_object.visitor, type: Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry }
+
+    Masilia\IbexaTaxonomies\Rest\Visitor\TaxonomyEntryListVisitor:
+        parent: Ibexa\Contracts\Rest\Output\ValueObjectVisitor
+        tags:
+            - { name: ibexa.rest.output.value_object.visitor, type: Masilia\IbexaTaxonomies\Rest\Values\TaxonomyEntryList }
+
+    Masilia\IbexaTaxonomies\Rest\Visitor\CreatedTaxonomyEntryVisitor:
+        parent: Ibexa\Contracts\Rest\Output\ValueObjectVisitor
+        tags:
+            - { name: ibexa.rest.output.value_object.visitor, type: Masilia\IbexaTaxonomies\Rest\Values\CreatedTaxonomyEntry }
+
+    Masilia\IbexaTaxonomies\Rest\Parser\TaxonomyEntryCreateParser:
+        parent: Ibexa\Rest\Server\Common\Parser
+        tags:
+            - { name: ibexa.rest.input.parser, mediaType: application/vnd.masilia.api.TaxonomyEntryCreate }
+
+    Masilia\IbexaTaxonomies\Rest\Parser\TaxonomyEntryMoveParser:
+        parent: Ibexa\Rest\Server\Common\Parser
+        tags:
+            - { name: ibexa.rest.input.parser, mediaType: application/vnd.masilia.api.TaxonomyEntryMove }

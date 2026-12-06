@@ -1,0 +1,8 @@
+{% block masilia_taxonomy_entry_assignment_field_definition_edit %}
+    <div class="masilia_taxonomy-settings taxonomy{% if group_class is not empty %} {{ group_class }}{% endif %}">
+        {{- form_row(form.taxonomy) -}}
+    </div>
+    <div class="masilia_taxonomy-settings max-entries{% if group_class is not empty %} {{ group_class }}{% endif %}">
+        {{- form_row(form.maxEntries) -}}
+    </div>
+{% endblock %}

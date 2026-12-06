@@ -1,0 +1,6 @@
+# The taxonomies. "read" sees the entries and what uses them, "manage" creates, edits, moves and deletes entries, "assign" gives entries
+# to contents (the field of a content form).
+masilia_taxonomy:
+    read: ~
+    manage: ~
+    assign: ~

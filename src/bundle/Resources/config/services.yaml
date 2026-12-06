@@ -1,0 +1,84 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    Masilia\IbexaTaxonomies\Persistence\EntryGateway: ~
+    Masilia\IbexaTaxonomies\Persistence\AssignmentGateway: ~
+
+    Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration:
+        arguments:
+            $labels: '%masilia_ibexa_taxonomies.taxonomies%'
+            $siteaccessMap: '%masilia_ibexa_taxonomies.siteaccess_taxonomies%'
+            $siteAccessService: '@Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface'
+    Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface: '@Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration'
+
+    Masilia\IbexaTaxonomies\Service\TaxonomyService:
+        arguments:
+            $permissions: '@Ibexa\Contracts\Core\Repository\PermissionResolver'
+            $cache: '@cache.app.taggable'
+    Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface:
+        alias: Masilia\IbexaTaxonomies\Service\TaxonomyService
+        public: true
+
+    Masilia\IbexaTaxonomies\Service\TaxonomyEntryAssignmentService: ~
+    Masilia\Contracts\IbexaTaxonomies\TaxonomyEntryAssignmentServiceInterface:
+        alias: Masilia\IbexaTaxonomies\Service\TaxonomyEntryAssignmentService
+        public: true
+
+    # --- Field types -------------------------------------------------------------------------------------------------
+    Masilia\IbexaTaxonomies\FieldType\AssignmentType:
+        parent: Ibexa\Core\FieldType\FieldType
+        autowire: true
+        tags:
+            - { name: ibexa.field_type, alias: masilia_taxonomy_entry_assignment }
+
+    Masilia\IbexaTaxonomies\FieldType\AssignmentStorage:
+        tags:
+            - { name: ibexa.field_type.storage.external.handler, alias: masilia_taxonomy_entry_assignment }
+
+    Masilia\IbexaTaxonomies\FieldType\AssignmentConverter:
+        tags:
+            - { name: ibexa.field_type.storage.legacy.converter, alias: masilia_taxonomy_entry_assignment }
+
+    Masilia\IbexaTaxonomies\FieldType\AssignmentSearchField:
+        tags:
+            - { name: ibexa.field_type.indexable, alias: masilia_taxonomy_entry_assignment }
+
+    # --- Forms ---------------------------------------------------------------------------------------------------------
+    Masilia\IbexaTaxonomies\Form\EntryChoiceType: ~
+
+    Masilia\IbexaTaxonomies\Form\AssignmentFormMapper:
+        tags:
+            - { name: ibexa.admin_ui.field_type.form.mapper.value, fieldType: masilia_taxonomy_entry_assignment }
+
+    Masilia\IbexaTaxonomies\Form\AssignmentDefinitionFormMapper:
+        tags:
+            - { name: ibexa.admin_ui.field_type.form.mapper.definition, fieldType: masilia_taxonomy_entry_assignment }
+
+    Masilia\IbexaTaxonomies\Twig\TaxonomyExtension: ~
+
+    # --- Admin ---------------------------------------------------------------------------------------------------------
+    Masilia\Bundle\IbexaTaxonomies\Controller\:
+        resource: '../../Controller/'
+        tags: ['controller.service_arguments']
+
+    Masilia\Bundle\IbexaTaxonomies\EventListener\CsrfTokenSubscriber: ~
+    Masilia\Bundle\IbexaTaxonomies\EventListener\MainMenuBuilderListener: ~
+
+    Masilia\Bundle\IbexaTaxonomies\Tab\TaxonomyTab:
+        arguments:
+            $contentTypeService: '@ibexa.api.service.content_type'
+        tags:
+            - { name: ibexa.admin_ui.tab, group: location-view }
+
+    Masilia\Bundle\IbexaTaxonomies\Command\:
+        resource: '../../Command/'
+        autowire: true
+        autoconfigure: true
+        bind:
+            $contentService: '@ibexa.api.service.content'
+            $locationService: '@ibexa.api.service.location'
+            $searchService: '@ibexa.api.service.search'
+            $contentTypeService: '@ibexa.api.service.content_type'
+            $userService: '@ibexa.api.service.user'

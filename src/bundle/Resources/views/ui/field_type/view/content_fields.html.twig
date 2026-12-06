@@ -1,0 +1,14 @@
+{% macro entries_list(field, attr) %}
+    {% set entries = masilia_taxonomy_entries(field.value) %}
+    {% if entries is not empty %}
+        <ul class="ibexa-field-preview ibexa-field-preview--masilia_taxonomy">
+            {% for entry in entries %}
+                <li>{{ entry.getName(field.languageCode) }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+{% endmacro %}
+
+{% block masilia_taxonomy_entry_assignment_field %}
+    {{ _self.entries_list(field, attr) }}
+{% endblock %}

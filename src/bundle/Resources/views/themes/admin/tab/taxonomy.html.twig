@@ -1,0 +1,21 @@
+{% trans_default_domain 'masilia_ibexa_taxonomies' %}
+
+<div class="ibexa-details">
+    {% for group in taxonomy_groups %}
+        <section class="ibexa-details__item">
+            <h3 class="ibexa-details__item-title">{{ group.name }} <small class="text-muted">({{ group.taxonomy }})</small></h3>
+            {% if group.entries is empty %}
+                <p class="text-muted">{{ 'tab.empty'|trans }}</p>
+            {% else %}
+                <ul class="list-unstyled">
+                    {% for entry in group.entries %}
+                        <li>
+                            {% for ancestor in masilia_taxonomy_path(entry)|slice(0, -1) %}{{ ancestor.getName }} › {% endfor %}<strong>{{ entry.getName }}</strong>
+                            {% if can_manage|default(false) %}{% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+    {% endfor %}
+</div>

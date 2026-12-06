@@ -1,0 +1,58 @@
+import { createTranslator } from '@masilia-admin-kit/i18n';
+
+/** The texts of the taxonomy page, in English: what shows when the admin has no translation of a key. */
+export const DEFAULTS: Readonly<Record<string, string>> = {
+    'ui.intro': 'The entries of this taxonomy, as a tree. An entry can be given to contents through a taxonomy field; deleting an entry also deletes what is below it and takes it off the contents.',
+    'ui.loading': 'Loading the entries…',
+    'ui.load_failed': 'The entries could not be loaded.',
+    'ui.failed': 'The request failed.',
+    'list.title': 'Entries',
+    'list.search': 'Search an entry…',
+    'list.search.clear': 'Clear the search',
+    'list.empty': 'There is no entry yet.',
+    'list.none_found': 'Nothing matches.',
+    'column.name': 'Name',
+    'column.identifier': 'Identifier',
+    'column.usages': 'Used by',
+    'column.actions': 'Actions',
+    'usages.count': '%count% contents',
+    'action.add': 'Add an entry',
+    'action.add_child': 'Add an entry below “%name%”',
+    'action.edit': 'Edit “%name%”',
+    'action.move': 'Move “%name%”',
+    'action.delete': 'Delete “%name%”',
+    'action.save': 'Save',
+    'action.cancel': 'Cancel',
+    'action.close': 'Close',
+    'action.contents': 'Show the contents that use “%name%”',
+    'form.title.create': 'New entry',
+    'form.title.edit': 'Edit “%name%”',
+    'form.name': 'Name (%language%)',
+    'form.identifier': 'Identifier',
+    'form.identifier.hint': 'Letters, digits, “-” and “_”. It identifies the entry in the code and the URLs.',
+    'form.parent': 'Parent',
+    'form.parent.none': 'At the top',
+    'form.icon': 'Icon',
+    'form.color': 'Colour',
+    'move.title': 'Move “%name%”',
+    'move.parent': 'New parent',
+    'delete.title': 'Delete “%name%”?',
+    'delete.text': 'The entry and %below% below it will be deleted, and taken off the contents that have them. This cannot be undone.',
+    'delete.text_none': 'The entry will be deleted, and taken off the contents that have it. This cannot be undone.',
+    'delete.confirm': 'Delete',
+    'contents.title': 'Contents using “%name%”',
+    'contents.more': 'And %count% more.',
+    'contents.empty': 'No content uses this entry.',
+    'flash.created': 'The entry “%name%” was created.',
+    'flash.updated': 'The entry “%name%” was saved.',
+    'flash.moved': 'The entry “%name%” was moved.',
+    'flash.deleted': '%count% entries were deleted.',
+    'ids.dropdown.placeholder': 'Select an item',
+    'ids.dropdown.search.placeholder': 'Search…',
+    'ids.clear_btn.label': 'Clear',
+};
+
+export const DOMAIN = 'masilia_ibexa_taxonomies';
+
+/** The translator of the page. */
+export const t = createTranslator(DEFAULTS, DOMAIN);

@@ -1,0 +1,6 @@
+field_definition:
+    taxonomy: Taxonomy
+    max_entries: 'Maximum number of entries (0 = no limit)'
+tab:
+    name: Taxonomies
+    empty: No entry chosen.

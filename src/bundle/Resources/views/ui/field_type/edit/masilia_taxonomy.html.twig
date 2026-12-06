@@ -1,0 +1,6 @@
+{% use '@ibexadesign/ui/form_fields/dropdown_widget.html.twig' %}
+
+{%- block masilia_taxonomy_entry_choice_widget -%}
+    {% set attr = attr|merge({'class': 'ibexa-data-source__input ibexa-data-source__input--masilia_taxonomy'}) %}
+    {{ block('choice_widget') }}
+{%- endblock -%}

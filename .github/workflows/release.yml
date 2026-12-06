@@ -1,0 +1,47 @@
+name: Release
+
+on:
+    push:
+        tags: ['[0-9]*']
+
+permissions:
+    contents: write
+
+jobs:
+    release:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            # The notes of the release are the section of the CHANGELOG for this version.
+            - name: Release notes
+              run: |
+                  awk -v v="$GITHUB_REF_NAME" 'index($0, "## [" v "]") == 1 { f = 1; next } /^## \[/ { f = 0 } f' CHANGELOG.md > notes.md
+                  test -s notes.md || echo "See CHANGELOG.md" > notes.md
+            - run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    # What a version promises is compared with the previous one. Informative, and it never stops a release: before 1.0 a minor
+    # version may break, and the CHANGELOG then says so (**Breaking:**). Read the report and check that it lists the same things.
+    compatibility:
+        name: Compatibility with the previous version
+        runs-on: ubuntu-latest
+        continue-on-error: true
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.3'
+                  extensions: curl, dom, gd, intl, pdo_mysql, sodium, xsl
+                  coverage: none
+            - run: composer global require roave/backward-compatibility-check --no-interaction --no-progress
+            - name: Compare with the previous version
+              run: |
+                  previous=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
+                  if [ -z "$previous" ]; then
+                      echo "There is no previous version to compare with."
+                      exit 0
+                  fi
+                  "$(composer global config bin-dir --absolute --quiet)/roave-backward-compatibility-check" --from="$previous" --to="$GITHUB_REF_NAME" --format=github-actions

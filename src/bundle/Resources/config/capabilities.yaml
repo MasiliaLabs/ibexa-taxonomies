@@ -1,0 +1,12 @@
+# What the assistant of masilia/ibexa-ai can do with taxonomies. Loaded only when that package is installed; the bundle of ibexa-ai tags
+# every Capability it autoconfigures with masilia.ibexa_ai.capability.
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    Masilia\IbexaTaxonomies\Capability\:
+        resource: '../../../lib/Capability/'
+        bind:
+            $contentService: '@ibexa.api.service.content'
+            $contentTypeService: '@ibexa.api.service.content_type'

@@ -1,0 +1,10 @@
+{# The taxonomy page is a React application: it loads its data from the JSON API. It sits in the container of the admin lists. #}
+{% extends '@ibexadesign/masilia_kit/page.html.twig' %}
+
+{% trans_default_domain 'masilia_ibexa_taxonomies' %}
+
+{% set kit_title = label %}
+{% set kit_entry = 'masilia-taxonomies-react' %}
+{% set kit_body_class = 'masilia-taxonomies-view' %}
+{% set kit_container = true %}
+{% set kit_root = { id: 'masilia-taxonomies-root', data: { api: path('masilia.ibexa_taxonomies.api.data', { taxonomy: taxonomy }) } } %}

@@ -1,0 +1,6 @@
+/vendor/
+/composer.lock
+/.phpunit.cache/
+/node_modules
+.phpunit.result.cache
+/.php-cs-fixer.cache

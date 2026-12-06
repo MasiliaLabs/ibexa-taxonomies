@@ -1,0 +1,12 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+jobs:
+    php:
+        uses: MasiliaLabs/ibexa-dev-tools/.github/workflows/php.yml@main
+        with:
+            extensions: curl, dom, gd, intl, pdo_mysql, sodium, xsl
