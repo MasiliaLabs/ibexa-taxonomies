@@ -37,4 +37,24 @@ interface TaxonomyEntryAssignmentServiceInterface
     public function assign(int $contentId, int $versionNo, int $fieldId, array $entryIds): void;
 
     public function unassign(int $contentId, int $versionNo, int $fieldId): void;
+
+    /**
+     * Gives an entry to several contents through a taxonomy field: each content that changes gets a new published version (made by
+     * the current user, who needs to edit it). A content is left as it is, with the reason, when the field is not a field of the entry's
+     * taxonomy (or of its branch), when it already has the entry, when the field is full, or when the repository refuses the change.
+     *
+     * @param list<int> $contentIds
+     *
+     * @return array{done: list<int>, skipped: array<int, string>} the contents changed, and the reason for each one left alone
+     */
+    public function assignToContents(TaxonomyEntry $entry, string $fieldIdentifier, array $contentIds): array;
+
+    /**
+     * Takes an entry off several contents through a taxonomy field (see assignToContents for the rules).
+     *
+     * @param list<int> $contentIds
+     *
+     * @return array{done: list<int>, skipped: array<int, string>}
+     */
+    public function unassignFromContents(TaxonomyEntry $entry, string $fieldIdentifier, array $contentIds): array;
 }

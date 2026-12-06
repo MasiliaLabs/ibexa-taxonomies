@@ -1,0 +1,8 @@
+# The step `type: taxonomy_entry` of the Kaliop migrations. Loaded only when the migration bundle is installed.
+services:
+    Masilia\Bundle\IbexaTaxonomies\Migration\TaxonomyEntryExecutor:
+        parent: kaliop_migration_bundle.executor.repository
+        arguments:
+            - '@Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface'
+        tags:
+            - { name: kaliop_migration_bundle.executor }

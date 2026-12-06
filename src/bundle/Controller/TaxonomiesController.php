@@ -8,7 +8,9 @@ use Ibexa\Contracts\AdminUi\Controller\Controller;
 use Ibexa\Core\MVC\Symfony\Security\Authorization\Attribute;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Symfony\Component\HttpFoundation\Response;
+use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
@@ -19,7 +21,7 @@ use Symfony\Component\Routing\Attribute\Route;
  */
 final class TaxonomiesController extends Controller
 {
-    public function __construct(private readonly TaxonomyConfigurationInterface $configuration)
+    public function __construct(private readonly TaxonomyConfigurationInterface $configuration, private readonly TaxonomyAccess $access)
     {
     }
 
@@ -34,6 +36,9 @@ final class TaxonomiesController extends Controller
     {
         if (!$this->configuration->hasTaxonomy($taxonomy)) {
             throw new NotFoundHttpException(sprintf('The taxonomy "%s" is not configured.', $taxonomy));
+        }
+        if (!$this->access->canRead($taxonomy)) {
+            throw new AccessDeniedException(sprintf('You may not see the taxonomy "%s".', $taxonomy));
         }
 
         return $this->render('@ibexadesign/taxonomies/tree.html.twig', [

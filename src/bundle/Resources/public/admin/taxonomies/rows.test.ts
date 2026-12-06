@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { nameOf, parentOptions, slugify, subtreeIds, visibleEntries } from './rows.ts';
+import { canMoveTo, dragId, editAddress, newAddress, dropId, entryOfDrag, nameOf, parentOptions, placeOfDrop, slugify, subtreeIds, visibleEntries } from './rows.ts';
 import type { EntryDto } from './types.ts';
 
 function entry(id: number, identifier: string, parentId: number | null, level: number, name = identifier): EntryDto {
@@ -34,4 +34,27 @@ test('an entry cannot move into itself or below itself', () => {
 
 test('a name makes an identifier', () => {
     assert.equal(slugify('  Énergie & Climat '), 'energie-climat');
+});
+
+test('a drop is refused on the entry itself, below it, or where it already is', () => {
+    assert.equal(canMoveTo(tree, 1, 1), false);
+    assert.equal(canMoveTo(tree, 1, 3), false);
+    assert.equal(canMoveTo(tree, 2, 1), false);
+    assert.equal(canMoveTo(tree, 1, null), false);
+    assert.equal(canMoveTo(tree, 3, 4), true);
+    assert.equal(canMoveTo(tree, 2, null), true);
+});
+
+test('drag and drop ids read back', () => {
+    assert.equal(entryOfDrag(dragId(7)), 7);
+    assert.equal(entryOfDrag('into-7'), null);
+    assert.equal(placeOfDrop(dropId(7)), 7);
+    assert.equal(placeOfDrop(dropId(null)), null);
+    assert.equal(placeOfDrop('entry-7'), undefined);
+});
+
+test('the create address carries the parent, the edit address carries the id', () => {
+    assert.equal(newAddress('/taxonomies/tags/new', null), '/taxonomies/tags/new');
+    assert.equal(newAddress('/taxonomies/tags/new', 7), '/taxonomies/tags/new?parent=7');
+    assert.equal(editAddress('/taxonomies/entries/0/edit', 12), '/taxonomies/entries/12/edit');
 });

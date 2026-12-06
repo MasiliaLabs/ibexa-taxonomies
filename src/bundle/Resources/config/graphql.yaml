@@ -1,0 +1,16 @@
+# Loaded only when ibexa/graphql is installed.
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    Masilia\Bundle\IbexaTaxonomies\GraphQL\EntryResolver:
+        tags:
+            - { name: overblog_graphql.query, alias: MasiliaTaxonomyEntries, method: resolveEntries }
+            - { name: overblog_graphql.query, alias: MasiliaTaxonomyEntryParent, method: resolveParent }
+            - { name: overblog_graphql.query, alias: MasiliaTaxonomyEntryName, method: resolveName }
+
+    Masilia\Bundle\IbexaTaxonomies\GraphQL\AssignmentFieldDefinitionMapper:
+        decorates: Ibexa\Contracts\GraphQL\Schema\Domain\Content\Mapper\FieldDefinition\FieldDefinitionMapper
+        arguments:
+            $innerMapper: '@.inner'

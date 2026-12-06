@@ -1,6 +1,14 @@
 field_definition:
     taxonomy: Taxonomy
+    root_entry: 'Limit to the branch of this entry (optional)'
+    root_entry_none: 'The whole taxonomy'
     max_entries: 'Maximum number of entries (0 = no limit)'
+edit_form:
+    add: 'Add an entry'
+    name: 'Name of the new entry'
+    create: 'Create and choose'
+    cancel: 'Cancel'
+    failed: 'The entry could not be created.'
 tab:
     name: Taxonomies
     empty: No entry chosen.

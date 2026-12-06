@@ -56,6 +56,21 @@ final class TaxonomyEntryVisitor extends ValueObjectVisitor
             $generator->endObjectElement('Parent');
         }
 
+        if ($entry->descriptions !== []) {
+            $generator->startHashElement('descriptions');
+            $generator->startList('value');
+            foreach ($entry->descriptions as $language => $description) {
+                $generator->startValueElement('value', $description, ['languageCode' => $language]);
+                $generator->endValueElement('value');
+            }
+            $generator->endList('value');
+            $generator->endHashElement('descriptions');
+        }
+        if ($entry->imageContentId !== null) {
+            $generator->startValueElement('imageContentId', (string) $entry->imageContentId);
+            $generator->endValueElement('imageContentId');
+        }
+
         foreach (['icon' => $entry->icon, 'color' => $entry->color, 'remoteId' => $entry->remoteId] as $name => $value) {
             if ($value !== null) {
                 $generator->startValueElement($name, $value);

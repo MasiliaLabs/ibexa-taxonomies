@@ -48,10 +48,11 @@ final class TaxonomyExtension extends AbstractExtension
         if (!$source instanceof Value || $source->entryIds === []) {
             return [];
         }
+        $ids = $source->entryIds;
 
-        $entries = $this->taxonomies->loadEntries($source->entryIds);
+        $entries = $this->taxonomies->loadEntries($ids);
 
-        return array_values(array_filter(array_map(static fn (int $id): ?TaxonomyEntry => $entries[$id] ?? null, $source->entryIds)));
+        return array_values(array_filter(array_map(static fn (int $id): ?TaxonomyEntry => $entries[$id] ?? null, $ids)));
     }
 
     public function entry(string $taxonomy, string $identifier): ?TaxonomyEntry

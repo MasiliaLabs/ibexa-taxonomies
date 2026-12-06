@@ -8,18 +8,45 @@ services:
 
     Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration:
         arguments:
-            $labels: '%masilia_ibexa_taxonomies.taxonomies%'
+            $taxonomies: '%masilia_ibexa_taxonomies.taxonomies%'
             $siteaccessMap: '%masilia_ibexa_taxonomies.siteaccess_taxonomies%'
             $siteAccessService: '@Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface'
     Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface: '@Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration'
+
+    Masilia\IbexaTaxonomies\Service\EntryContentWriter:
+        arguments:
+            $contentService: '@ibexa.api.service.content'
+            $contentTypeService: '@ibexa.api.service.content_type'
+            $locationService: '@ibexa.api.service.location'
+            $repository: '@ibexa.api.repository'
+    Masilia\IbexaTaxonomies\Service\EntryContentWriterInterface: '@Masilia\IbexaTaxonomies\Service\EntryContentWriter'
+
+    Masilia\IbexaTaxonomies\Security\TaxonomyAccess:
+        arguments:
+            $permissions: '@Ibexa\Contracts\Core\Repository\PermissionResolver'
+
+    Masilia\IbexaTaxonomies\Security\Limitation\TaxonomyLimitationType:
+        tags:
+            - { name: ibexa.permissions.limitation_type, alias: Taxonomy }
+
+    Masilia\IbexaTaxonomies\Security\Limitation\TaxonomyLimitationMapper:
+        tags:
+            - { name: ibexa.admin_ui.limitation.mapper.form, limitationType: Taxonomy }
+            - { name: ibexa.admin_ui.limitation.mapper.value, limitationType: Taxonomy }
 
     Masilia\IbexaTaxonomies\Service\TaxonomyService:
         arguments:
             $permissions: '@Ibexa\Contracts\Core\Repository\PermissionResolver'
             $cache: '@cache.app.taggable'
+            $contents: '@Masilia\IbexaTaxonomies\Service\EntryContentWriterInterface'
     Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface:
         alias: Masilia\IbexaTaxonomies\Service\TaxonomyService
         public: true
+
+    Masilia\IbexaTaxonomies\Service\BulkAssigner:
+        arguments:
+            $contentService: '@ibexa.api.service.content'
+            $contentTypeService: '@ibexa.api.service.content_type'
 
     Masilia\IbexaTaxonomies\Service\TaxonomyEntryAssignmentService: ~
     Masilia\Contracts\IbexaTaxonomies\TaxonomyEntryAssignmentServiceInterface:
@@ -45,6 +72,27 @@ services:
         tags:
             - { name: ibexa.field_type.indexable, alias: masilia_taxonomy_entry_assignment }
 
+    # --- The contents of the entries ---------------------------------------------------------------------------------
+    Masilia\IbexaTaxonomies\Event\ContentSynchronizer:
+        arguments:
+            $contentService: '@ibexa.api.service.content'
+            $repository: '@ibexa.api.repository'
+
+    Masilia\IbexaTaxonomies\Event\ContentEventsSubscriber:
+        arguments:
+            $contentService: '@ibexa.api.service.content'
+
+    Masilia\IbexaTaxonomies\Event\ContentEditValidationSubscriber: ~
+    Masilia\IbexaTaxonomies\Event\ContentTypeGuardSubscriber: ~
+    Masilia\Bundle\IbexaTaxonomies\EventListener\EntryFormSubscriber: ~
+    Masilia\Bundle\IbexaTaxonomies\EventListener\HideEntryTypesSubscriber:
+        arguments:
+            $contentTypeService: '@ibexa.api.service.content_type'
+    Masilia\Bundle\IbexaTaxonomies\EventListener\EntryParentFormExtension: ~
+
+    Masilia\IbexaTaxonomies\Validator\UniqueEntryIdentifierValidator: ~
+    Masilia\IbexaTaxonomies\Validator\ValidEntryParentValidator: ~
+
     # --- Forms ---------------------------------------------------------------------------------------------------------
     Masilia\IbexaTaxonomies\Form\EntryChoiceType: ~
 
@@ -56,13 +104,23 @@ services:
         tags:
             - { name: ibexa.admin_ui.field_type.form.mapper.definition, fieldType: masilia_taxonomy_entry_assignment }
 
+    Masilia\IbexaTaxonomies\Form\ImageAssetEmptyExtension: ~
+
     Masilia\IbexaTaxonomies\Twig\TaxonomyExtension: ~
 
     # --- Admin ---------------------------------------------------------------------------------------------------------
     Masilia\Bundle\IbexaTaxonomies\Controller\:
         resource: '../../Controller/'
         tags: ['controller.service_arguments']
+        bind:
+            $contentService: '@ibexa.api.service.content'
+            $contentTypeService: '@ibexa.api.service.content_type'
+            $searchService: '@ibexa.api.service.search'
 
+    Masilia\IbexaTaxonomies\View\IsEntryContentMatcher:
+        tags: [{ name: ibexa.view.matcher }]
+
+    Masilia\Bundle\IbexaTaxonomies\EventListener\EntrySidebarSubscriber: ~
     Masilia\Bundle\IbexaTaxonomies\EventListener\CsrfTokenSubscriber: ~
     Masilia\Bundle\IbexaTaxonomies\EventListener\MainMenuBuilderListener: ~
 
@@ -82,3 +140,10 @@ services:
             $searchService: '@ibexa.api.service.search'
             $contentTypeService: '@ibexa.api.service.content_type'
             $userService: '@ibexa.api.service.user'
+
+    Masilia\Bundle\IbexaTaxonomies\Routing\LandingRouteLoader:
+        arguments:
+            $landing: '%masilia_ibexa_taxonomies.landing%'
+        tags: ['routing.loader']
+
+    Masilia\Bundle\IbexaTaxonomies\Twig\LandingExtension: ~

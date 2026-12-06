@@ -7,4 +7,4 @@
 {% set kit_entry = 'masilia-taxonomies-react' %}
 {% set kit_body_class = 'masilia-taxonomies-view' %}
 {% set kit_container = true %}
-{% set kit_root = { id: 'masilia-taxonomies-root', data: { api: path('masilia.ibexa_taxonomies.api.data', { taxonomy: taxonomy }) } } %}
+{% set kit_root = { id: 'masilia-taxonomies-root', data: { api: path('masilia.ibexa_taxonomies.api.data', { taxonomy: taxonomy }), udw: ibexa_udw_config('single', {})|json_encode } } %}

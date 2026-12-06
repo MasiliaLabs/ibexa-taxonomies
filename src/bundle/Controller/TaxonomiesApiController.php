@@ -6,7 +6,9 @@ namespace Masilia\Bundle\IbexaTaxonomies\Controller;
 
 use Ibexa\Contracts\AdminUi\Controller\Controller;
 use Ibexa\Contracts\Core\Repository\ContentService;
+use Ibexa\Contracts\Core\Repository\ContentTypeService;
 use Ibexa\Contracts\Core\Repository\LanguageService;
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\MVC\Symfony\Security\Authorization\Attribute;
 use Masilia\Contracts\IbexaTaxonomies\Exception\InvalidTaxonomyEntry;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound;
@@ -15,7 +17,8 @@ use Masilia\Contracts\IbexaTaxonomies\TaxonomyEntryAssignmentServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryCreateStruct;
-use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryUpdateStruct;
+use Masilia\IbexaTaxonomies\FieldType\AssignmentType;
+use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -33,14 +36,15 @@ final class TaxonomiesApiController extends Controller
 {
     public const string ROUTE_PREFIX = 'masilia.ibexa_taxonomies.api.';
 
-    private const int CONTENTS_LIMIT = 100;
-
     public function __construct(
         private readonly TaxonomyServiceInterface $taxonomies,
         private readonly TaxonomyEntryAssignmentServiceInterface $assignments,
         private readonly TaxonomyConfigurationInterface $configuration,
         private readonly LanguageService $languageService,
         private readonly ContentService $contentService,
+        private readonly ContentTypeService $contentTypeService,
+        private readonly ConfigResolverInterface $configResolver,
+        private readonly TaxonomyAccess $access,
     ) {
     }
 
@@ -56,6 +60,9 @@ final class TaxonomiesApiController extends Controller
         if (!$this->configuration->hasTaxonomy($taxonomy)) {
             return $this->error('not_found', sprintf('The taxonomy "%s" is not configured.', $taxonomy), Response::HTTP_NOT_FOUND);
         }
+        if (!$this->access->canRead($taxonomy)) {
+            return $this->error('forbidden', sprintf('You may not see the taxonomy "%s".', $taxonomy), Response::HTTP_FORBIDDEN);
+        }
 
         $entries = $this->taxonomies->loadAllEntries($taxonomy);
         $usages = $this->assignments->usageCounts(array_map(static fn (TaxonomyEntry $e): int => $e->id, $entries));
@@ -70,9 +77,13 @@ final class TaxonomiesApiController extends Controller
         return new JsonResponse([
             'taxonomy' => $taxonomy,
             'label' => $this->configuration->getLabel($taxonomy),
-            'canManage' => $this->isGranted(new Attribute('masilia_taxonomy', 'manage')),
+            'canManage' => $this->access->canManage($taxonomy),
             'mainLanguage' => $this->languageService->getDefaultLanguageCode(),
             'languages' => $languages,
+            'fields' => $this->fieldsOf($taxonomy),
+            'newUrl' => $this->generateUrl('masilia.ibexa_taxonomies.entry.new', ['taxonomy' => $taxonomy]),
+            'editUrl' => $this->generateUrl('masilia.ibexa_taxonomies.entry.edit', ['id' => 0]),
+            'canAssign' => $this->isGranted(new Attribute('masilia_taxonomy', 'assign')),
             'entries' => array_map(fn (TaxonomyEntry $e): array => $this->dto($e, $usages[$e->id] ?? 0), $entries),
         ]);
     }
@@ -94,34 +105,15 @@ final class TaxonomiesApiController extends Controller
                 is_int($body['parentId'] ?? null) ? $body['parentId'] : null,
                 $this->nullableString($body['icon'] ?? null),
                 $this->nullableString($body['color'] ?? null),
+                null,
+                $this->names($body['descriptions'] ?? null),
+                is_int($body['imageContentId'] ?? null) ? $body['imageContentId'] : null,
             ));
         } catch (InvalidTaxonomyEntry|TaxonomyEntryNotFound $e) {
             return $this->invalid($e);
         }
 
         return new JsonResponse($this->dto($entry, 0), Response::HTTP_CREATED);
-    }
-
-    #[Route('/entries/{id}', name: self::ROUTE_PREFIX.'update', requirements: ['id' => '\d+'], methods: ['PUT'])]
-    public function update(Request $request, int $id): JsonResponse
-    {
-        $this->denyAccessUnlessGranted(new Attribute('masilia_taxonomy', 'manage'));
-        $body = $this->body($request);
-
-        try {
-            $entry = $this->taxonomies->updateEntry($this->taxonomies->loadEntry($id), new TaxonomyEntryUpdateStruct(
-                is_string($body['identifier'] ?? null) ? $body['identifier'] : null,
-                isset($body['names']) ? $this->names($body['names']) : null,
-                array_key_exists('icon', $body) ? (string) $this->nullableString($body['icon']) : null,
-                array_key_exists('color', $body) ? (string) $this->nullableString($body['color']) : null,
-            ));
-        } catch (TaxonomyEntryNotFound $e) {
-            return $this->error('not_found', $e->getMessage(), Response::HTTP_NOT_FOUND);
-        } catch (InvalidTaxonomyEntry $e) {
-            return $this->invalid($e);
-        }
-
-        return new JsonResponse($this->dto($entry, $this->assignments->usageCounts([$entry->id])[$entry->id] ?? 0));
     }
 
     #[Route('/entries/{id}/move', name: self::ROUTE_PREFIX.'move', requirements: ['id' => '\d+'], methods: ['POST'])]
@@ -148,7 +140,13 @@ final class TaxonomiesApiController extends Controller
         $this->denyAccessUnlessGranted(new Attribute('masilia_taxonomy', 'manage'));
 
         try {
-            $deleted = $this->taxonomies->deleteEntry($this->taxonomies->loadEntry($id));
+            $entry = $this->taxonomies->loadEntry($id);
+            $limit = (int) $this->configResolver->getParameter('masilia_taxonomy.admin_ui.delete_subtree_size_limit');
+            $size = \count($this->taxonomies->loadDescendants($entry)) + 1;
+            if ($limit > 0 && $size > $limit) {
+                return $this->error('too_large', sprintf('"%s" and what is below it are %d entries; deleting more than %d at once is refused. Delete the branches one by one.', $entry->identifier, $size, $limit), Response::HTTP_CONFLICT);
+            }
+            $deleted = $this->taxonomies->deleteEntry($entry);
         } catch (TaxonomyEntryNotFound $e) {
             return $this->error('not_found', $e->getMessage(), Response::HTTP_NOT_FOUND);
         }
@@ -167,7 +165,7 @@ final class TaxonomiesApiController extends Controller
 
         $ids = $this->assignments->loadContentIds($entry);
         $items = [];
-        foreach (array_slice($ids, 0, self::CONTENTS_LIMIT) as $contentId) {
+        foreach (array_slice($ids, 0, (int) $this->configResolver->getParameter('masilia_taxonomy.admin_ui.contents_limit')) as $contentId) {
             try {
                 $info = $this->contentService->loadContentInfo($contentId);
             } catch (\Throwable) {
@@ -184,11 +182,58 @@ final class TaxonomiesApiController extends Controller
         return new JsonResponse(['total' => \count($ids), 'items' => $items]);
     }
 
+    #[Route('/entries/{id}/assign', name: self::ROUTE_PREFIX.'assign', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function assign(Request $request, int $id): JsonResponse
+    {
+        $this->denyAccessUnlessGranted(new Attribute('masilia_taxonomy', 'assign'));
+        $body = $this->body($request);
+        $field = is_string($body['field'] ?? null) ? $body['field'] : '';
+        $contentIds = array_values(array_filter(is_array($body['contentIds'] ?? null) ? $body['contentIds'] : [], 'is_int'));
+        if ($field === '' || $contentIds === []) {
+            return $this->error('invalid_request', 'A field and at least one content are needed.', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        try {
+            $entry = $this->taxonomies->loadEntry($id);
+        } catch (TaxonomyEntryNotFound $e) {
+            return $this->error('not_found', $e->getMessage(), Response::HTTP_NOT_FOUND);
+        }
+
+        $result = ($body['mode'] ?? 'add') === 'remove'
+            ? $this->assignments->unassignFromContents($entry, $field, $contentIds)
+            : $this->assignments->assignToContents($entry, $field, $contentIds);
+
+        return new JsonResponse($result);
+    }
+
+    /**
+     * The taxonomy fields that take the taxonomy, with the content types that have them: what the "assign contents" dialog offers.
+     *
+     * @return list<array{identifier: string, types: list<string>}>
+     */
+    private function fieldsOf(string $taxonomy): array
+    {
+        $fields = [];
+        foreach ($this->contentTypeService->loadContentTypeGroups() as $group) {
+            foreach ($this->contentTypeService->loadContentTypes($group) as $type) {
+                foreach ($type->getFieldDefinitions() as $definition) {
+                    if ($definition->fieldTypeIdentifier === AssignmentType::IDENTIFIER && ($definition->getFieldSettings()['taxonomy'] ?? null) === $taxonomy) {
+                        $fields[$definition->identifier][$type->identifier] = $type->identifier;
+                    }
+                }
+            }
+        }
+        ksort($fields);
+
+        return array_map(static fn (string $identifier, array $types): array => ['identifier' => $identifier, 'types' => array_values($types)], array_keys($fields), $fields);
+    }
+
     /** @return array<string, mixed> */
     private function dto(TaxonomyEntry $entry, int $usages): array
     {
         return [
             'id' => $entry->id,
+            'contentId' => $entry->contentId,
             'identifier' => $entry->identifier,
             'names' => $entry->names,
             'mainLanguage' => $entry->mainLanguageCode,
@@ -196,8 +241,24 @@ final class TaxonomiesApiController extends Controller
             'level' => $entry->level,
             'icon' => $entry->icon,
             'color' => $entry->color,
+            'descriptions' => $entry->descriptions,
+            'imageContentId' => $entry->imageContentId,
+            'imageName' => $this->imageName($entry->imageContentId),
             'usages' => $usages,
         ];
+    }
+
+    /** The name of the image content, for the dialog; null when there is none or it is gone. */
+    private function imageName(?int $contentId): ?string
+    {
+        if ($contentId === null) {
+            return null;
+        }
+        try {
+            return $this->contentService->loadContentInfo($contentId)->name;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /** @return array<string, mixed> */

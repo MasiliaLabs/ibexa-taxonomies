@@ -62,6 +62,7 @@
     "config": {"sort-packages": true},
     "extra": {"branch-alias": {"dev-main": "0.1.x-dev"}},
     "suggest": {
+        "mrk-te/ibexa-migration-bundle2": "The migration step type: taxonomy_entry (create, load, update, delete an entry)",
         "ibexa/solr": "The taxonomy search criteria (TaxonomyEntryId, TaxonomySubtree) also work with the Solr search engine",
         "masilia/ibexa-ai": "The assistant lists, finds, creates and assigns taxonomy entries (taxonomy.* capabilities)"
     }

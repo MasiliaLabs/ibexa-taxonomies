@@ -44,6 +44,14 @@ class EntryGateway
         return $row === false ? null : $this->hydrate([$row])[0];
     }
 
+    /** The entry whose content is this one, or null (the content is not an entry of a taxonomy). */
+    public function findByContentId(int $contentId): ?TaxonomyEntry
+    {
+        $row = $this->connection->fetchAssociative('SELECT * FROM '.self::TABLE.' WHERE content_id = :content', ['content' => $contentId]);
+
+        return $row === false ? null : $this->hydrate([$row])[0];
+    }
+
     /**
      * @param list<int> $ids
      *
@@ -124,8 +132,9 @@ class EntryGateway
 
     /**
      * @param array<string, string> $names
+     * @param array<string, string> $descriptions
      */
-    public function insert(string $taxonomy, string $identifier, ?int $parentId, string $mainLanguage, array $names, ?string $icon, ?string $color, ?string $remoteId): int
+    public function insert(string $taxonomy, string $identifier, ?int $parentId, string $mainLanguage, array $names, ?string $icon, ?string $color, ?string $remoteId, array $descriptions = [], ?int $imageContentId = null, ?int $contentId = null): int
     {
         $this->connection->insert(self::TABLE, [
             'taxonomy' => $taxonomy,
@@ -136,6 +145,9 @@ class EntryGateway
             'icon' => $icon,
             'color' => $color,
             'remote_id' => $remoteId,
+            'descriptions' => $descriptions === [] ? null : json_encode($descriptions, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+            'image_content_id' => $imageContentId,
+            'content_id' => $contentId,
         ]);
 
         return (int) $this->connection->lastInsertId();
@@ -146,6 +158,9 @@ class EntryGateway
     {
         if (isset($values['names']) && is_array($values['names'])) {
             $values['names'] = json_encode($values['names'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        }
+        if (array_key_exists('descriptions', $values) && is_array($values['descriptions'])) {
+            $values['descriptions'] = $values['descriptions'] === [] ? null : json_encode($values['descriptions'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
         }
         $this->connection->update(self::TABLE, $values, ['id' => $id]);
     }
@@ -196,12 +211,15 @@ class EntryGateway
         }
     }
 
-    /** @param array<string, string> $names */
-    public function insertAndRebuild(string $taxonomy, string $identifier, ?int $parentId, string $mainLanguage, array $names, ?string $icon, ?string $color, ?string $remoteId): int
+    /**
+     * @param array<string, string> $names
+     * @param array<string, string> $descriptions
+     */
+    public function insertAndRebuild(string $taxonomy, string $identifier, ?int $parentId, string $mainLanguage, array $names, ?string $icon, ?string $color, ?string $remoteId, array $descriptions = [], ?int $imageContentId = null, ?int $contentId = null): int
     {
         $id = 0;
-        $this->transactional(function () use (&$id, $taxonomy, $identifier, $parentId, $mainLanguage, $names, $icon, $color, $remoteId): void {
-            $id = $this->insert($taxonomy, $identifier, $parentId, $mainLanguage, $names, $icon, $color, $remoteId);
+        $this->transactional(function () use (&$id, $taxonomy, $identifier, $parentId, $mainLanguage, $names, $icon, $color, $remoteId, $descriptions, $imageContentId, $contentId): void {
+            $id = $this->insert($taxonomy, $identifier, $parentId, $mainLanguage, $names, $icon, $color, $remoteId, $descriptions, $imageContentId, $contentId);
             $this->rebuild($taxonomy);
         });
 
@@ -247,6 +265,8 @@ class EntryGateway
             $id = (int) $row['id'];
             $names = json_decode((string) $row['names'], true);
             $names = \is_array($names) ? $names : [];
+            $descriptions = json_decode((string) ($row['descriptions'] ?? ''), true);
+            $descriptions = \is_array($descriptions) ? $descriptions : [];
             $entries[] = new TaxonomyEntry(
                 $id,
                 (string) $row['taxonomy'],
@@ -259,6 +279,9 @@ class EntryGateway
                 $row['icon'] === null ? null : (string) $row['icon'],
                 $row['color'] === null ? null : (string) $row['color'],
                 $row['remote_id'] === null ? null : (string) $row['remote_id'],
+                $descriptions,
+                ($row['image_content_id'] ?? null) === null ? null : (int) $row['image_content_id'],
+                ($row['content_id'] ?? null) === null ? null : (int) $row['content_id'],
             );
         }
 

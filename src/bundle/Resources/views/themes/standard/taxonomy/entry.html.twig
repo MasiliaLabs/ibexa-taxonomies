@@ -1,0 +1,46 @@
+{# The page of a taxonomy entry. Override it in a design: templates/themes/<design>/taxonomy/entry.html.twig.
+   Variables: entry, content (the Content of the entry, or null: render its fields with ibexa_render_field), name, description, image (the Content of the image, or null), ancestors, children, pager (Pagerfanta of Content). #}
+{% extends "@ibexadesign/layout.twig" %}
+
+{% block content %}
+    <section class="taxonomy-entry">
+        <div class="container">
+            <nav class="taxonomy-entry__path" aria-label="{{ entry.taxonomy }}">
+                {% for ancestor in ancestors %}
+                    {% set ancestor_url = masilia_taxonomy_path_url(ancestor) %}
+                    {% if ancestor_url %}<a href="{{ ancestor_url }}">{{ ancestor.getName(language) }}</a>{% else %}{{ ancestor.getName(language) }}{% endif %} /
+                {% endfor %}
+            </nav>
+            <h1>{{ name }}</h1>
+            {% if content and content.contentType.fieldDefinitionsByIdentifier.description is defined and not ibexa_field_is_empty(content, 'description') %}
+                <div class="taxonomy-entry__description">{{ ibexa_render_field(content, 'description') }}</div>
+            {% elseif description %}
+                <p class="taxonomy-entry__description">{{ description }}</p>
+            {% endif %}
+
+            {% if children is not empty %}
+                <ul class="taxonomy-entry__children">
+                    {% for child in children %}
+                        <li><a href="{{ masilia_taxonomy_path_url(child) }}">{{ child.getName(language) }}</a></li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+
+            <ul class="taxonomy-entry__contents">
+                {% for content in pager.currentPageResults %}
+                    <li><a href="{{ path('ibexa.url.alias', { locationId: content.contentInfo.mainLocationId }) }}">{{ ibexa_content_name(content) }}</a></li>
+                {% else %}
+                    <li>—</li>
+                {% endfor %}
+            </ul>
+
+            {% if pager.haveToPaginate %}
+                <nav class="taxonomy-entry__pagination">
+                    {% if pager.hasPreviousPage %}<a href="?page={{ pager.previousPage }}" rel="prev">‹</a>{% endif %}
+                    <span>{{ pager.currentPage }} / {{ pager.nbPages }}</span>
+                    {% if pager.hasNextPage %}<a href="?page={{ pager.nextPage }}" rel="next">›</a>{% endif %}
+                </nav>
+            {% endif %}
+        </div>
+    </section>
+{% endblock %}

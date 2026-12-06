@@ -9,6 +9,17 @@ interface ReactDomClient {
     createRoot: (container: Element) => { render: (node: ReactNode) => void };
 }
 
+/** The configuration of the content picker, which the page gives as JSON. */
+function udwConfig(text: string | undefined): Record<string, unknown> {
+    try {
+        const parsed: unknown = text === undefined ? {} : JSON.parse(text);
+
+        return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
+    } catch {
+        return {};
+    }
+}
+
 /** Ibexa loads the React DOM client API as the global `ReactDOMClient` (react-dom-load); never import `react-dom/client`. */
 function mount(): void {
     const client = (window as unknown as { ReactDOMClient?: ReactDomClient }).ReactDOMClient;
@@ -19,7 +30,7 @@ function mount(): void {
 
     client.createRoot(container).render(
         <StrictMode>
-            <TaxonomiesApp dataUrl={container.dataset.api} />
+            <TaxonomiesApp dataUrl={container.dataset.api} udw={udwConfig(container.dataset.udw)} />
         </StrictMode>,
     );
 }

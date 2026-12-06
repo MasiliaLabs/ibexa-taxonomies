@@ -15,6 +15,7 @@ final class TaxonomyEntryAssignmentService implements TaxonomyEntryAssignmentSer
     public function __construct(
         private readonly AssignmentGateway $assignments,
         private readonly EntryGateway $entries,
+        private readonly BulkAssigner $bulk,
     ) {
     }
 
@@ -54,5 +55,15 @@ final class TaxonomyEntryAssignmentService implements TaxonomyEntryAssignmentSer
     public function unassign(int $contentId, int $versionNo, int $fieldId): void
     {
         $this->assignments->delete($fieldId, $versionNo);
+    }
+
+    public function assignToContents(TaxonomyEntry $entry, string $fieldIdentifier, array $contentIds): array
+    {
+        return $this->bulk->apply($entry, $fieldIdentifier, $contentIds, true);
+    }
+
+    public function unassignFromContents(TaxonomyEntry $entry, string $fieldIdentifier, array $contentIds): array
+    {
+        return $this->bulk->apply($entry, $fieldIdentifier, $contentIds, false);
     }
 }

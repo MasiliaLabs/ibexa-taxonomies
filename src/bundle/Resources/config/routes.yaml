@@ -4,3 +4,8 @@ masilia_ibexa_taxonomies_controllers:
     type: attribute
     defaults:
         siteaccess_group_whitelist: '%admin_group_name%'
+
+# The page of an entry on the sites (taxonomies with a `landing` configuration). Not admin-only: the siteaccess of the site matches it.
+masilia_ibexa_taxonomies_landing:
+    resource: .
+    type: masilia_taxonomy_landing

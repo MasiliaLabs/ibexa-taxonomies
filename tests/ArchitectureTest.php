@@ -18,7 +18,7 @@ final class ArchitectureTest extends TestCase
     private const string SRC = __DIR__.'/../src';
 
     /** What a bundle may hold: the integration, nothing else. */
-    private const array BUNDLE_MAY_HOLD = ['Command', 'Controller', 'DependencyInjection', 'EventListener', 'Migrations', 'Resources', 'Rest', 'Security', 'Tab', 'MasiliaIbexaTaxonomiesBundle.php'];
+    private const array BUNDLE_MAY_HOLD = ['Command', 'Controller', 'DependencyInjection', 'EventListener', 'GraphQL', 'Migration', 'Migrations', 'Resources', 'Rest', 'Routing', 'Security', 'Tab', 'Twig', 'MasiliaIbexaTaxonomiesBundle.php'];
 
     /** What the lib may not name: the bundle, and the parts of Symfony that wire or serve an application. */
     private const array LIB_MAY_NOT_USE = [

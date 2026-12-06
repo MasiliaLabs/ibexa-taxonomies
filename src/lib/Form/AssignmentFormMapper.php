@@ -21,6 +21,7 @@ final class AssignmentFormMapper implements FieldValueFormMapperInterface
             $fieldForm->getConfig()->getFormFactory()->createBuilder()
                 ->create('value', EntryChoiceType::class, [
                     'taxonomy' => (string) ($settings['taxonomy'] ?? ''),
+                    'rootEntryId' => (int) ($settings['rootEntryId'] ?? 0),
                     'languageCode' => $fieldForm->getConfig()->getOption('languageCode'),
                     'multiple' => (int) ($settings['maxEntries'] ?? 0) !== 1,
                     'required' => $fieldDefinition->isRequired,

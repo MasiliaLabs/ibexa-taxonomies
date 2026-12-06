@@ -72,6 +72,7 @@ final class TaxonomyAssignCapability extends AbstractCapability
             return sprintf('"%s" is not a taxonomy field of the content type "%s".', $identifier, $type->identifier);
         }
         $taxonomy = (string) ($definition->getFieldSettings()['taxonomy'] ?? '');
+        $rootId = (int) ($definition->getFieldSettings()['rootEntryId'] ?? 0);
         $entries = $this->taxonomies->loadEntries(array_values(array_map('intval', (array) ($arguments['entry_ids'] ?? []))));
         foreach ((array) ($arguments['entry_ids'] ?? []) as $id) {
             if (!isset($entries[(int) $id])) {
@@ -79,6 +80,9 @@ final class TaxonomyAssignCapability extends AbstractCapability
             }
             if ($entries[(int) $id]->taxonomy !== $taxonomy) {
                 return sprintf('The entry %d is in "%s", the field takes "%s".', (int) $id, $entries[(int) $id]->taxonomy, $taxonomy);
+            }
+            if (!$entries[(int) $id]->isWithin($rootId)) {
+                return sprintf('The entry %d is not in the branch this field is limited to (entry %d and below).', (int) $id, $rootId);
             }
         }
 

@@ -25,6 +25,7 @@ abstract class AbstractAssignmentType extends FieldType
     protected $settingsSchema = [
         'taxonomy' => ['type' => 'string', 'default' => ''],
         'maxEntries' => ['type' => 'int', 'default' => 0],
+        'rootEntryId' => ['type' => 'int', 'default' => 0],
     ];
 
     public function __construct(
@@ -140,6 +141,17 @@ abstract class AbstractAssignmentType extends FieldType
                         $errors[] = new ValidationError("FieldType '%fieldType%' expects setting '%setting%' to be an integer, 0 or more", null, ['%fieldType%' => $this->getFieldTypeIdentifier(), '%setting%' => $key], "[$key]");
                     }
                     break;
+                case 'rootEntryId':
+                    if (!\is_int($setting) || $setting < 0) {
+                        $errors[] = new ValidationError("FieldType '%fieldType%' expects setting '%setting%' to be the id of an entry, or 0 for the whole taxonomy", null, ['%fieldType%' => $this->getFieldTypeIdentifier(), '%setting%' => $key], "[$key]");
+                    } elseif ($setting > 0) {
+                        $root = $this->taxonomies->loadEntries([$setting])[$setting] ?? null;
+                        $taxonomy = $fieldSettings['taxonomy'] ?? null;
+                        if ($root === null || (\is_string($taxonomy) && $root->taxonomy !== $taxonomy)) {
+                            $errors[] = new ValidationError("FieldType '%fieldType%' expects setting '%setting%' to be an entry of the taxonomy of the field", null, ['%fieldType%' => $this->getFieldTypeIdentifier(), '%setting%' => $key], "[$key]");
+                        }
+                    }
+                    break;
                 default:
                     $errors[] = new ValidationError("Setting '%setting%' is unknown", null, ['%setting%' => $key], "[$key]");
             }
@@ -157,6 +169,7 @@ abstract class AbstractAssignmentType extends FieldType
 
         $errors = [];
         $taxonomy = (string) ($fieldDefinition->getFieldSettings()['taxonomy'] ?? '');
+        $rootId = (int) ($fieldDefinition->getFieldSettings()['rootEntryId'] ?? 0);
         $limit = $this->limit($fieldDefinition);
         if ($limit > 0 && \count($fieldValue->entryIds) > $limit) {
             $errors[] = new ValidationError('At most %max% entries can be chosen.', null, ['%max%' => $limit], 'entryIds');
@@ -168,6 +181,8 @@ abstract class AbstractAssignmentType extends FieldType
                 $errors[] = new ValidationError('The taxonomy entry %id% does not exist.', null, ['%id%' => $id], 'entryIds');
             } elseif ($taxonomy !== '' && $entries[$id]->taxonomy !== $taxonomy) {
                 $errors[] = new ValidationError('The entry "%name%" does not belong to the taxonomy "%taxonomy%".', null, ['%name%' => $entries[$id]->getName(), '%taxonomy%' => $taxonomy], 'entryIds');
+            } elseif (!$entries[$id]->isWithin($rootId)) {
+                $errors[] = new ValidationError('The entry "%name%" is not in the branch this field is limited to.', null, ['%name%' => $entries[$id]->getName()], 'entryIds');
             }
         }
 

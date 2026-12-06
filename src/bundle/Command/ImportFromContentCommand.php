@@ -117,6 +117,9 @@ final class ImportFromContentCommand extends Command
 
             $icon = $this->text($content, 'icon');
             $color = $this->text($content, 'color');
+            [$descriptions] = $this->names($content, 'description');
+            $imageValue = $content->getFieldValue('image');
+            $imageContentId = $imageValue instanceof \Ibexa\Core\FieldType\ImageAsset\Value && $imageValue->destinationContentId !== null ? (int) $imageValue->destinationContentId : null;
             $io->writeln(sprintf('%s%s <comment>%s</comment> (content %d)', str_repeat('  ', $location->depth - $root->depth - 1), $names[$main] ?? '', $identifier, $content->id));
 
             if ($dryRun) {
@@ -125,7 +128,7 @@ final class ImportFromContentCommand extends Command
             }
 
             try {
-                $entry = $this->taxonomies->createEntry(new TaxonomyEntryCreateStruct($taxonomy, $identifier, $names, $main, $parentId, $icon, $color, $remoteId));
+                $entry = $this->taxonomies->createEntry(new TaxonomyEntryCreateStruct($taxonomy, $identifier, $names, $main, $parentId, $icon, $color, $remoteId, $descriptions, $imageContentId));
                 $entryByLocation[$location->id] = $entry->id;
                 ++$created;
             } catch (InvalidTaxonomyEntry $e) {

@@ -2,5 +2,13 @@
 
 {%- block masilia_taxonomy_entry_choice_widget -%}
     {% set attr = attr|merge({'class': 'ibexa-data-source__input ibexa-data-source__input--masilia_taxonomy'}) %}
+    {# An editor who may manage the taxonomy can add an entry from here: the script (taxonomy-create.js) reads these. #}
+    {% if can_create %}
+        {% set attr = attr|merge({
+            'data-masilia-create-url': path('masilia.ibexa_taxonomies.api.create', { taxonomy: taxonomy }),
+            'data-masilia-root-entry': root_entry_id,
+            'data-masilia-language': language_code,
+        }) %}
+    {% endif %}
     {{ block('choice_widget') }}
 {%- endblock -%}

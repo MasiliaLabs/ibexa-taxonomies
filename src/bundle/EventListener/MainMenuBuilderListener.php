@@ -8,6 +8,7 @@ use Ibexa\AdminUi\Menu\Event\ConfigureMenuEvent;
 use Ibexa\Core\MVC\Symfony\Security\Authorization\Attribute;
 use Knp\Menu\ItemInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
+use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
@@ -21,6 +22,7 @@ final readonly class MainMenuBuilderListener implements EventSubscriberInterface
     public function __construct(
         private AuthorizationCheckerInterface $authorization,
         private TaxonomyConfigurationInterface $configuration,
+        private TaxonomyAccess $access,
     ) {
     }
 
@@ -38,6 +40,9 @@ final readonly class MainMenuBuilderListener implements EventSubscriberInterface
 
         $order = 160;
         foreach ($this->configuration->getSiteTaxonomies() as $taxonomy) {
+            if (!$this->access->canRead($taxonomy)) {
+                continue;
+            }
             $admin->addChild('main__admin__masilia_taxonomy_'.$taxonomy, ['route' => 'masilia.ibexa_taxonomies.tree', 'routeParameters' => ['taxonomy' => $taxonomy]])
                 ->setLabel($this->configuration->getLabel($taxonomy))
                 ->setExtra('translation_domain', false)

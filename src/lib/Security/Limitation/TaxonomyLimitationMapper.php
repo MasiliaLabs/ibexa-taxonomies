@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Masilia\IbexaTaxonomies\Security\Limitation;
+
+use Ibexa\AdminUi\Limitation\LimitationValueMapperInterface;
+use Ibexa\AdminUi\Limitation\Mapper\MultipleSelectionBasedMapper;
+use Ibexa\Contracts\Core\Repository\Values\User\Limitation;
+use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
+
+/**
+ * The Taxonomy limitation in the role editor: a multiple choice of the configured taxonomies, shown with their label.
+ *
+ * @internal
+ */
+final class TaxonomyLimitationMapper extends MultipleSelectionBasedMapper implements LimitationValueMapperInterface
+{
+    public function __construct(private readonly TaxonomyConfigurationInterface $configuration)
+    {
+    }
+
+    protected function getSelectionChoices(): array
+    {
+        $choices = [];
+        foreach ($this->configuration->getTaxonomies() as $name) {
+            $choices[$name] = $this->configuration->getLabel($name);
+        }
+
+        return $choices;
+    }
+
+    public function mapLimitationValue(Limitation $limitation): array
+    {
+        return array_values(array_filter(
+            array_map(fn (string $name): ?string => \in_array($name, $this->configuration->getTaxonomies(), true) ? $this->configuration->getLabel($name) : null, $limitation->limitationValues),
+        ));
+    }
+}

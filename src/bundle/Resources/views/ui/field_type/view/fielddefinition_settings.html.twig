@@ -10,12 +10,3 @@
         </li>
     </ul>
 {% endblock %}
-
-{% block masilia_taxonomy_entry_settings %}
-    <ul class="ibexa-fielddefinition-settings ibexa-fielddefinition-{{ fielddefinition.fieldTypeIdentifier }}-settings">
-        <li class="ibexa-fielddefinition-setting taxonomy">
-            <div class="ibexa-fielddefinition-setting-name">{{ 'field_definition.taxonomy'|trans({}, 'masilia_ibexa_taxonomies') }}</div>
-            <div class="ibexa-fielddefinition-setting-value">{{ settings.taxonomy }}</div>
-        </li>
-    </ul>
-{% endblock %}

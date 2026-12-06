@@ -29,6 +29,7 @@ final class AssignmentConverter implements Converter
         $settings = $fieldDef->fieldTypeConstraints->fieldSettings ?? [];
         $storageDef->dataText1 = (string) ($settings['taxonomy'] ?? '');
         $storageDef->dataInt1 = (int) ($settings['maxEntries'] ?? 0);
+        $storageDef->dataInt2 = (int) ($settings['rootEntryId'] ?? 0);
     }
 
     public function toFieldDefinition(StorageFieldDefinition $storageDef, FieldDefinition $fieldDef): void
@@ -36,6 +37,7 @@ final class AssignmentConverter implements Converter
         $fieldDef->fieldTypeConstraints->fieldSettings = [
             'taxonomy' => $storageDef->dataText1,
             'maxEntries' => (int) $storageDef->dataInt1,
+            'rootEntryId' => (int) $storageDef->dataInt2,
         ];
     }
 

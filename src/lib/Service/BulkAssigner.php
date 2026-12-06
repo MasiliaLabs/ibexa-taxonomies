@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Masilia\IbexaTaxonomies\Service;
+
+use Ibexa\Contracts\Core\Repository\ContentService;
+use Ibexa\Contracts\Core\Repository\ContentTypeService;
+use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
+use Masilia\IbexaTaxonomies\FieldType\AssignmentType;
+use Masilia\IbexaTaxonomies\FieldType\Value;
+
+/**
+ * Adds an entry to, or takes it off, several contents through a field: a new version of each content is published, as an editor would
+ * do it, so the repository's own rules (permissions, validation of the field) apply. One content that fails never stops the others.
+ *
+ * @internal
+ */
+final class BulkAssigner
+{
+    public function __construct(
+        private readonly ContentService $contentService,
+        private readonly ContentTypeService $contentTypeService,
+    ) {
+    }
+
+    /**
+     * @param list<int> $contentIds
+     *
+     * @return array{done: list<int>, skipped: array<int, string>}
+     */
+    public function apply(TaxonomyEntry $entry, string $fieldIdentifier, array $contentIds, bool $add): array
+    {
+        $done = [];
+        $skipped = [];
+
+        foreach (array_values(array_unique($contentIds)) as $contentId) {
+            $draft = null;
+            try {
+                $info = $this->contentService->loadContentInfo($contentId);
+                $type = $this->contentTypeService->loadContentType($info->contentTypeId);
+                $definition = $type->getFieldDefinition($fieldIdentifier);
+                $settings = $definition?->getFieldSettings() ?? [];
+                if ($definition === null || $definition->fieldTypeIdentifier !== AssignmentType::IDENTIFIER || ($settings['taxonomy'] ?? null) !== $entry->taxonomy) {
+                    $skipped[$contentId] = sprintf('"%s" is not a field of the taxonomy "%s" on this content type.', $fieldIdentifier, $entry->taxonomy);
+                    continue;
+                }
+                if ($add && !$entry->isWithin((int) ($settings['rootEntryId'] ?? 0))) {
+                    $skipped[$contentId] = 'The entry is outside the branch this field is limited to.';
+                    continue;
+                }
+
+                $current = $this->contentService->loadContent($contentId)->getFieldValue($fieldIdentifier);
+                $before = $current instanceof Value ? $current->entryIds : [];
+                $after = $add ? array_values(array_unique([...$before, $entry->id])) : array_values(array_diff($before, [$entry->id]));
+                if ($after === $before) {
+                    $skipped[$contentId] = $add ? 'The content already has the entry.' : 'The content does not have the entry.';
+                    continue;
+                }
+                $max = (int) ($settings['maxEntries'] ?? 0);
+                if ($add && $max > 0 && \count($after) > $max) {
+                    $skipped[$contentId] = sprintf('The field is full (at most %d entries).', $max);
+                    continue;
+                }
+
+                $draft = $this->contentService->createContentDraft($info);
+                $struct = $this->contentService->newContentUpdateStruct();
+                $struct->initialLanguageCode = $info->mainLanguageCode;
+                // A field that is not translatable takes its value in the main language only.
+                foreach ($definition->isTranslatable ? $draft->versionInfo->languageCodes : [$info->mainLanguageCode] as $language) {
+                    $struct->setField($fieldIdentifier, new Value($after), $language);
+                }
+                $this->contentService->publishVersion($this->contentService->updateContent($draft->versionInfo, $struct)->versionInfo);
+                $done[] = $contentId;
+            } catch (\Throwable $e) {
+                // The repository refused (no permission, invalid content, no such content): say so, and go on with the next one.
+                if ($draft !== null) {
+                    try {
+                        $this->contentService->deleteVersion($draft->versionInfo);
+                    } catch (\Throwable) {
+                    }
+                }
+                $skipped[$contentId] = $e->getMessage();
+            }
+        }
+
+        return ['done' => $done, 'skipped' => $skipped];
+    }
+}

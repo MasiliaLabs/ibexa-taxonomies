@@ -67,3 +67,47 @@ export function slugify(name: string): string {
         .replace(/^-+|-+$/g, '')
         .slice(0, 100);
 }
+
+/** What a drag carries and where it can drop: the ids of the dragged entry and of a drop place (an entry, or the top level). */
+export const dragId = (id: number): string => `entry-${id}`;
+export const dropId = (id: number | null): string => (id === null ? 'into-root' : `into-${id}`);
+
+/** The entry of a drag id (`entry-12`), or null. */
+export function entryOfDrag(id: string | number): number | null {
+    const match = /^entry-(\d+)$/.exec(String(id));
+
+    return match === null ? null : Number(match[1]);
+}
+
+/** The place of a drop id: an entry id, `null` for the top level, `undefined` when it is not a drop place. */
+export function placeOfDrop(id: string | number): number | null | undefined {
+    if (id === 'into-root') {
+        return null;
+    }
+    const match = /^into-(\d+)$/.exec(String(id));
+
+    return match === null ? undefined : Number(match[1]);
+}
+
+/**
+ * Whether the dragged entry may be dropped on a place (an entry, or null for the top level): not on itself or below itself, and
+ * not where it already is.
+ */
+export function canMoveTo(entries: readonly EntryDto[], movingId: number, place: number | null): boolean {
+    const moving = entries.find((entry) => entry.id === movingId);
+    if (moving === undefined || moving.parentId === place) {
+        return false;
+    }
+
+    return place === null || !subtreeIds(entries, movingId).has(place);
+}
+
+/** The address of the create form of an entry, below `parentId` (null: at the top). */
+export function newAddress(newUrl: string, parentId: number | null): string {
+    return parentId === null ? newUrl : `${newUrl}${newUrl.includes('?') ? '&' : '?'}parent=${parentId}`;
+}
+
+/** The address of the edit form of an entry: the server gives the address for entry 0, the id is put in. */
+export function editAddress(editUrl: string, id: number): string {
+    return editUrl.replace(/\/entries\/0\/edit/, `/entries/${id}/edit`);
+}

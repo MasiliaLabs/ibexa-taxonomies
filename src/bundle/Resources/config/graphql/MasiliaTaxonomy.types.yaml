@@ -1,0 +1,43 @@
+MasiliaTaxonomyEntry:
+    type: object
+    config:
+        description: "An entry of a taxonomy (a tag, a category...)"
+        fields:
+            id:
+                type: "Int!"
+                resolve: "@=value.id"
+            contentId:
+                type: "Int"
+                description: "The content item of the entry"
+                resolve: "@=value.contentId"
+            taxonomy:
+                type: "String!"
+                resolve: "@=value.taxonomy"
+            identifier:
+                type: "String!"
+                resolve: "@=value.identifier"
+            level:
+                type: "Int!"
+                resolve: "@=value.level"
+            name:
+                type: "String"
+                description: "The name in the given language, else in the main language of the entry"
+                args:
+                    language:
+                        type: "String"
+                resolve: "@=query('MasiliaTaxonomyEntryName', value, args['language'])"
+            description:
+                type: "String"
+                args:
+                    language:
+                        type: "String"
+                resolve: "@=value.getDescription(args['language'])"
+            icon:
+                type: "String"
+                resolve: "@=value.icon"
+            color:
+                type: "String"
+                resolve: "@=value.color"
+            parent:
+                type: "MasiliaTaxonomyEntry"
+                resolve: "@=query('MasiliaTaxonomyEntryParent', value)"

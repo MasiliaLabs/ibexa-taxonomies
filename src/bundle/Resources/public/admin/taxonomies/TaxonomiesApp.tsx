@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { DndContext, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import type { DragEndEvent } from '@dnd-kit/core';
 
 import { AdminProviders } from '@masilia-admin-kit/AdminProviders';
 import { Alert } from '@masilia-admin-kit/Alert';
@@ -14,30 +16,33 @@ import { DataTable, TableHeader } from '@masilia-admin-kit/Table';
 import type { Column } from '@masilia-admin-kit/Table';
 import { Button } from '@masilia-admin-kit/ids';
 import type { FieldProblem } from '@masilia-admin-kit/http';
+import { AssignDialog } from './AssignDialog';
 import { createApi } from './api';
+import { EntryName, RootDrop } from './DragRows';
 import type { Api } from './api';
 import { ContentsDialog } from './ContentsDialog';
-import { EntryDialog } from './EntryDialog';
 import { t } from './messages';
 import { MoveDialog } from './MoveDialog';
-import { nameOf, subtreeIds, visibleEntries } from './rows';
-import type { EntryDto, EntryInput, TaxonomyData } from './types';
+import { canMoveTo, entryOfDrag, nameOf, placeOfDrop, subtreeIds, visibleEntries } from './rows';
+import { editAddress, newAddress } from './rows';
+import type { EntryDto, TaxonomyData } from './types';
 
 type Dialogs =
     | { kind: 'none' }
-    | { kind: 'create'; parentId: number | null }
-    | { kind: 'edit'; entry: EntryDto }
     | { kind: 'move'; entry: EntryDto }
     | { kind: 'delete'; entry: EntryDto }
-    | { kind: 'contents'; entry: EntryDto };
+    | { kind: 'contents'; entry: EntryDto }
+    | { kind: 'assign'; entry: EntryDto };
 
 interface TaxonomiesAppProps {
     /** The address of the `taxonomy/{name}` route of the API, as the page's siteaccess builds it */
     dataUrl: string;
+    /** The configuration of the admin's content picker, for the dialog that gives an entry to contents */
+    udw: Record<string, unknown>;
 }
 
 /** The page of a taxonomy: its entries as an indented tree, with what edits, moves and deletes them. */
-export function TaxonomiesApp({ dataUrl }: TaxonomiesAppProps): React.ReactElement {
+export function TaxonomiesApp({ dataUrl, udw }: TaxonomiesAppProps): React.ReactElement {
     const api: Api = useMemo(() => createApi((input, init) => window.fetch(input, init), t('ui.failed'), dataUrl), [dataUrl]);
     const [data, setData] = useState<TaxonomyData | null>(null);
     const [failed, setFailed] = useState(false);
@@ -46,6 +51,9 @@ export function TaxonomiesApp({ dataUrl }: TaxonomiesAppProps): React.ReactEleme
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | undefined>(undefined);
     const [problems, setProblems] = useState<FieldProblem[]>([]);
+    const [dragging, setDragging] = useState<number | null>(null);
+    // A click on the handle must not start a drag: it takes a few pixels of movement.
+    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
     const reload = useCallback(async (): Promise<void> => {
         const result = await api.data();
@@ -99,9 +107,14 @@ export function TaxonomiesApp({ dataUrl }: TaxonomiesAppProps): React.ReactEleme
             key: 'name',
             header: t('column.name'),
             render: (entry) => (
-                <span style={{ paddingInlineStart: `${(entry.level - 1) * 1.5}rem` }}>
-                    {entry.level > 1 ? '↳ ' : ''}<strong>{nameOf(entry, language)}</strong>
-                </span>
+                <EntryName
+                    id={entry.id}
+                    name={nameOf(entry, language)}
+                    level={entry.level}
+                    // A search hides entries: moving in a partial tree would be confusing, so the handles wait for the whole tree.
+                    draggable={data.canManage && query.trim() === ''}
+                    accepting={dragging !== null && canMoveTo(data.entries, dragging, entry.id)}
+                />
             ),
         },
         { key: 'identifier', header: t('column.identifier'), render: (entry) => <code>{entry.identifier}</code> },
@@ -112,7 +125,7 @@ export function TaxonomiesApp({ dataUrl }: TaxonomiesAppProps): React.ReactEleme
                 ? <button type="button" className="ibexa-btn ibexa-btn--ghost ibexa-btn--no-text-wrap" title={t('action.contents', { name: nameOf(entry, language) })} onClick={() => setDialog({ kind: 'contents', entry })}>{t('usages.count', { count: entry.usages })}</button>
                 : <Muted>—</Muted>),
         },
-        ...(data.canManage ? [{
+        ...(data.canManage || data.canAssign ? [{
             key: 'actions',
             header: <span className="masilia-kit-sr-only">{t('column.actions')}</span>,
             actions: true,
@@ -121,24 +134,30 @@ export function TaxonomiesApp({ dataUrl }: TaxonomiesAppProps): React.ReactEleme
 
                 return (
                     <>
-                        <IconButton icon="create" label={t('action.add_child', { name })} onClick={() => setDialog({ kind: 'create', parentId: entry.id })} />
-                        <IconButton icon="edit" label={t('action.edit', { name })} onClick={() => setDialog({ kind: 'edit', entry })} />
-                        <IconButton icon="move" label={t('action.move', { name })} onClick={() => setDialog({ kind: 'move', entry })} />
-                        <IconButton icon="trash" label={t('action.delete', { name })} onClick={() => setDialog({ kind: 'delete', entry })} />
+                        {data.canAssign ? <IconButton icon="assign-tag" label={t('action.assign', { name })} onClick={() => setDialog({ kind: 'assign', entry })} /> : null}
+                        {data.canManage ? (
+                            <>
+                                <IconButton icon="create" label={t('action.add_child', { name })} onClick={() => window.location.assign(newAddress(data.newUrl, entry.id))} />
+                                {entry.contentId !== null ? <IconButton icon="edit" label={t('action.edit', { name })} onClick={() => window.location.assign(editAddress(data.editUrl, entry.id))} /> : null}
+                                <IconButton icon="move" label={t('action.move', { name })} onClick={() => setDialog({ kind: 'move', entry })} />
+                                <IconButton icon="trash" label={t('action.delete', { name })} onClick={() => setDialog({ kind: 'delete', entry })} />
+                            </>
+                        ) : null}
                     </>
                 );
             },
         }] : []),
     ];
 
-    const save = (input: EntryInput, entry: EntryDto | null): void => {
-        const name = input.names[input.mainLanguage] ?? input.identifier;
-        void run(
-            () => (entry === null
-                ? api.create(input)
-                : api.update(entry.id, { identifier: input.identifier, names: input.names, icon: input.icon, color: input.color })),
-            t(entry === null ? 'flash.created' : 'flash.updated', { name }),
-        );
+    const onDragEnd = (event: DragEndEvent): void => {
+        setDragging(null);
+        const moving = entryOfDrag(event.active.id);
+        const place = event.over === null ? undefined : placeOfDrop(event.over.id);
+        if (moving === null || place === undefined || !canMoveTo(data.entries, moving, place)) {
+            return;
+        }
+        const moved = data.entries.find((entry) => entry.id === moving);
+        void run(() => api.move(moving, place), t('flash.moved', { name: moved === undefined ? '' : nameOf(moved, language) }));
     };
 
     const deleting = dialog.kind === 'delete' ? dialog.entry : null;
@@ -151,28 +170,24 @@ export function TaxonomiesApp({ dataUrl }: TaxonomiesAppProps): React.ReactEleme
             <TableHeader
                 headline={data.label}
                 count={rows.length}
-                actions={data.canManage ? <Button type="primary" size="small" onClick={() => setDialog({ kind: 'create', parentId: null })}>{t('action.add')}</Button> : undefined}
+                actions={data.canManage ? <Button type="primary" size="small" onClick={() => window.location.assign(newAddress(data.newUrl, null))}>{t('action.add')}</Button> : undefined}
             />
-            <DataTable
-                columns={columns}
-                rows={rows}
-                label={data.label}
-                rowKey={(entry) => String(entry.id)}
-                empty={{ info: data.entries.length === 0 ? t('list.empty') : t('list.none_found') }}
-            />
-
-            {dialog.kind === 'create' || dialog.kind === 'edit' ? (
-                <EntryDialog
-                    data={data}
-                    entry={dialog.kind === 'edit' ? dialog.entry : null}
-                    parentId={dialog.kind === 'create' ? dialog.parentId : null}
-                    saving={saving}
-                    error={error}
-                    problems={problems}
-                    onSave={(input) => save(input, dialog.kind === 'edit' ? dialog.entry : null)}
-                    onClose={close}
+            <DndContext
+                sensors={sensors}
+                onDragStart={(event) => setDragging(entryOfDrag(event.active.id))}
+                onDragCancel={() => setDragging(null)}
+                onDragEnd={onDragEnd}
+            >
+                {dragging !== null && canMoveTo(data.entries, dragging, null) ? <RootDrop /> : null}
+                <DataTable
+                    columns={columns}
+                    rows={rows}
+                    label={data.label}
+                    rowKey={(entry) => String(entry.id)}
+                    empty={{ info: data.entries.length === 0 ? t('list.empty') : t('list.none_found') }}
                 />
-            ) : null}
+            </DndContext>
+
             {dialog.kind === 'move' ? (
                 <MoveDialog
                     data={data}
@@ -201,6 +216,7 @@ export function TaxonomiesApp({ dataUrl }: TaxonomiesAppProps): React.ReactEleme
                     {error !== undefined ? <Alert type="error" title={error} /> : null}
                 </ConfirmDialog>
             ) : null}
+            {dialog.kind === 'assign' ? <AssignDialog api={api} data={data} entryId={dialog.entry.id} name={nameOf(dialog.entry, language)} udw={udw} onChanged={() => void reload()} onClose={close} /> : null}
             {dialog.kind === 'contents' ? <ContentsDialog api={api} entry={dialog.entry} name={nameOf(dialog.entry, language)} onClose={close} /> : null}
         </AdminProviders>
     );
