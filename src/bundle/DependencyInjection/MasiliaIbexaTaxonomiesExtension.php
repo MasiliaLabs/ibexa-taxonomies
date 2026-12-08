@@ -39,7 +39,7 @@ final class MasiliaIbexaTaxonomiesExtension extends Extension implements Prepend
                 ],
             ],
         ]);
-        // The texts of the taxonomy page (React) come from the translation domain of this bundle, published to the scripts of the admin.
+        // The texts of the "Add an entry" script (taxonomy-create.js) come from the translation domain of this bundle, published to the scripts of the admin.
         $container->prependExtensionConfig('bazinga_js_translation', ['active_domains' => ['masilia_ibexa_taxonomies']]);
         // The type of an entry, for GraphQL, when ibexa/graphql is there.
         $bundles = $container->getParameter('kernel.bundles');
@@ -81,8 +81,7 @@ final class MasiliaIbexaTaxonomiesExtension extends Extension implements Prepend
             $loader->load('search_solr.yaml');
         }
 
-        // Siteaccess-aware settings (ibexa.site_access.config.<scope>.masilia_taxonomy.*): the size of a subtree that can be deleted at
-        // once (0: no limit) and how many contents the "used by" dialog lists.
+        // Siteaccess-aware settings (ibexa.site_access.config.<scope>.masilia_taxonomy.*): how many contents the "Used by" tab lists.
         $container->setParameter('ibexa.site_access.config.default.masilia_taxonomy.admin_ui.contents_limit', 100);
 
         $config = $this->processConfiguration(new Configuration(), $configs);

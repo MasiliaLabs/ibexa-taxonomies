@@ -1,6 +1,6 @@
 {
     "name": "masilia/ibexa-taxonomies",
-    "description": "Taxonomies for Ibexa OSS 5 (tags, categories): entries in their own tree, custom field types for the assignment, admin tree, REST, search criteria",
+    "description": "Taxonomies for Ibexa OSS 5 (tags, categories): entries as contents in the native content tree, a field type for the assignment, REST, search criteria",
     "keywords": ["ibexa", "ibexa-5", "symfony-bundle", "taxonomy", "tags", "categories", "field-type"],
     "homepage": "https://github.com/MasiliaLabs/ibexa-taxonomies",
     "license": "MIT",
