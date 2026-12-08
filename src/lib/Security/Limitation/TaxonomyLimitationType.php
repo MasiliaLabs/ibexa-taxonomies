@@ -72,7 +72,7 @@ final class TaxonomyLimitationType implements Type
         throw new NotImplementedException(__METHOD__);
     }
 
-    public function valueSchema(): array|int
+    public function valueSchema(): array
     {
         return array_combine($this->configuration->getTaxonomies(), $this->configuration->getTaxonomies());
     }

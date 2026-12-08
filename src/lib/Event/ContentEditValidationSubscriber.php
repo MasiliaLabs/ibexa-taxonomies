@@ -10,7 +10,6 @@ use Ibexa\ContentForms\Event\ContentUpdateFieldOptionsEvent;
 use Ibexa\ContentForms\Event\StructFieldOptionsEvent;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\IbexaTaxonomies\Validator\UniqueEntryIdentifier;
-use Masilia\IbexaTaxonomies\Validator\ValidEntryParent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
@@ -35,26 +34,25 @@ final class ContentEditValidationSubscriber implements EventSubscriberInterface
 
     public function onEdit(ContentUpdateFieldOptionsEvent $event): void
     {
-        $this->attach($event, $event->getContent()->getContentType()->identifier, $event->getContent()->id);
+        $this->attach($event, $event->getContent()->getContentType()->identifier);
     }
 
     public function onCreate(ContentCreateFieldOptionsEvent $event): void
     {
-        $this->attach($event, $event->getContentCreateStruct()->contentType->identifier, null);
+        $this->attach($event, $event->getContentCreateStruct()->contentType->identifier);
     }
 
-    private function attach(StructFieldOptionsEvent $event, string $contentTypeIdentifier, ?int $contentId): void
+    private function attach(StructFieldOptionsEvent $event, string $contentTypeIdentifier): void
     {
         $taxonomy = $this->configuration->getTaxonomyOfContentType($contentTypeIdentifier);
         if ($taxonomy === null) {
             return;
         }
         $mapping = $this->configuration->getFieldMapping($taxonomy);
-        $field = $event->getFieldData()->fieldDefinition->identifier;
+        $field = $event->getFieldData()->getFieldDefinition()->identifier;
 
         $constraint = match ($field) {
             $mapping['identifier'] => new UniqueEntryIdentifier(['taxonomy' => $taxonomy]),
-            $mapping['parent'] => new ValidEntryParent(['taxonomy' => $taxonomy, 'contentId' => $contentId]),
             default => null,
         };
         if ($constraint === null) {

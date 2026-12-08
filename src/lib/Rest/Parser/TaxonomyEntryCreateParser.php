@@ -10,7 +10,7 @@ use Ibexa\Rest\Input\BaseParser;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryCreateStruct;
 
 /**
- * The body of a new entry: { "TaxonomyEntryCreate": { "identifier", "mainLanguageCode", "names": {"eng-GB": "…"}, "parentId", "icon", "color", "descriptions": {"eng-GB": "…"}, "imageContentId" } }.
+ * The body of a new entry: { "TaxonomyEntryCreate": { "identifier", "mainLanguageCode", "names": {"eng-GB": "…"}, "parentId", "descriptions": {"eng-GB": "…"}, "imageContentId" } }.
  * The taxonomy comes from the URL: the struct leaves it empty and the controller fills it.
  *
  * @internal
@@ -51,8 +51,6 @@ final class TaxonomyEntryCreateParser extends BaseParser
             $names,
             $data['mainLanguageCode'],
             isset($data['parentId']) ? (int) $data['parentId'] : null,
-            isset($data['icon']) && \is_string($data['icon']) ? $data['icon'] : null,
-            isset($data['color']) && \is_string($data['color']) ? $data['color'] : null,
             null,
             $descriptions,
             isset($data['imageContentId']) ? (int) $data['imageContentId'] : null,

@@ -21,51 +21,38 @@ use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryCreateStruct;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryUpdateStruct;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
-use Masilia\IbexaTaxonomies\Persistence\EntryGateway;
+use Masilia\IbexaTaxonomies\Tree\EntryReader;
+use Masilia\IbexaTaxonomies\Tree\EntryWriter;
 use Masilia\IbexaTaxonomies\Security\TaxonomyTarget;
-use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
-use Symfony\Contracts\Cache\ItemInterface;
-use Symfony\Contracts\Cache\TagAwareCacheInterface;
 
-/** @internal */
+/**
+ * The entries of the taxonomies. An entry is a content item: it is read from the content tree (EntryReader) and changed through its
+ * content (EntryWriter). Its id is the id of its content. What this class adds is what a content does not know: the rules of a
+ * taxonomy (identifier and names free, the parent in the same taxonomy), who may manage it, the events and the assignments.
+ *
+ * @internal
+ */
 final class TaxonomyService implements TaxonomyServiceInterface
 {
     public function __construct(
-        private readonly EntryGateway $entries,
+        private readonly EntryReader $entries,
+        private readonly EntryWriter $writer,
         private readonly AssignmentGateway $assignments,
         private readonly TaxonomyConfigurationInterface $configuration,
         private readonly EventDispatcherInterface $dispatcher,
         private readonly ?PermissionResolver $permissions = null,
-        private readonly ?TagAwareCacheInterface $cache = null,
-        private readonly ?EntryContentWriterInterface $contents = null,
     ) {
     }
 
     public function loadEntry(int $id): TaxonomyEntry
     {
-        if ($this->cache === null) {
-            return $this->entries->findById($id) ?? throw TaxonomyEntryNotFound::withId($id);
-        }
-
-        // Cached with the tag masilia-taxonomy-entry-<id>; a change of the entry (or of its subtree, for a move or a delete) purges it.
-        return $this->cache->get('masilia-taxonomy-entry-'.$id, function (ItemInterface $item) use ($id): TaxonomyEntry {
-            $item->tag(['masilia-taxonomy-entry-'.$id]);
-
-            return $this->entries->findById($id) ?? throw TaxonomyEntryNotFound::withId($id);
-        });
+        return $this->entries->find($id) ?? throw TaxonomyEntryNotFound::withId($id);
     }
 
-    /** @param list<int> $ids */
-    private function purge(array $ids): void
-    {
-        $this->cache?->invalidateTags(array_map(static fn (int $id): string => 'masilia-taxonomy-entry-'.$id, $ids));
-    }
-
-    /** Whoever changes the entries must have masilia_taxonomy/manage (a service run without a user, such as a test, is not checked). */
-    /** The manage policy, with its Taxonomy limitation, for this taxonomy. */
+    /** The manage policy, with its Taxonomy limitation, for this taxonomy (a service run without a user, such as a test, is not checked). */
     private function requireManage(string $taxonomy): void
     {
         if ($this->permissions !== null && !$this->permissions->canUser('masilia_taxonomy', 'manage', new TaxonomyTarget($taxonomy))) {
@@ -85,31 +72,31 @@ final class TaxonomyService implements TaxonomyServiceInterface
 
     public function loadEntries(array $ids): array
     {
-        return $this->entries->findByIds($ids);
+        return $this->entries->findMany($ids);
     }
 
     public function loadRoots(string $taxonomy): array
     {
         $this->assertTaxonomy($taxonomy);
 
-        return $this->entries->findChildren($taxonomy, null);
+        return $this->entries->roots($taxonomy);
     }
 
     public function loadChildren(TaxonomyEntry $entry): array
     {
-        return $this->entries->findChildren($entry->taxonomy, $entry->id);
+        return $this->entries->children($entry);
     }
 
     public function loadDescendants(TaxonomyEntry $entry): array
     {
-        return $this->entries->findDescendants($entry);
+        return $this->entries->descendants($entry);
     }
 
     public function loadAllEntries(string $taxonomy, int $offset = 0, ?int $limit = null): array
     {
         $this->assertTaxonomy($taxonomy);
 
-        return $this->entries->findAll($taxonomy, $offset, $limit);
+        return array_slice($this->entries->all($taxonomy), $offset, $limit);
     }
 
     public function countAllEntries(string $taxonomy): int
@@ -121,7 +108,7 @@ final class TaxonomyService implements TaxonomyServiceInterface
 
     public function getPath(TaxonomyEntry $entry): array
     {
-        $ancestors = $this->entries->findByIds($entry->path);
+        $ancestors = $this->entries->findMany($entry->path);
 
         return [...array_map(static fn (int $id): TaxonomyEntry => $ancestors[$id], array_values(array_filter($entry->path, static fn (int $id): bool => isset($ancestors[$id])))), $entry];
     }
@@ -132,38 +119,22 @@ final class TaxonomyService implements TaxonomyServiceInterface
         $this->assertTaxonomy($struct->taxonomy);
         $identifier = $this->checkIdentifier($struct->identifier);
         $names = $this->checkNames($struct->names, $struct->mainLanguageCode);
-
-        if ($struct->parentId !== null) {
-            $parent = $this->loadEntry($struct->parentId);
-            if ($parent->taxonomy !== $struct->taxonomy) {
-                throw new InvalidTaxonomyEntry(sprintf('The parent %d belongs to the taxonomy "%s", not "%s".', $parent->id, $parent->taxonomy, $struct->taxonomy));
-            }
-        }
+        $this->assertParent($struct->taxonomy, $struct->parentId, null);
         $this->assertIdentifierFree($struct->taxonomy, $identifier, null);
         $this->assertNamesFree($struct->taxonomy, $struct->parentId, $names, null);
 
         $this->dispatcher->dispatch(new BeforeCreateEntryEvent($struct));
 
-        $descriptions = $this->checkDescriptions($struct->descriptions);
-        $imageContentId = $struct->imageContentId !== null && $struct->imageContentId > 0 ? $struct->imageContentId : null;
-
-        if ($this->contents !== null) {
-            // The entry is a content: publishing it makes the row (ContentEventsSubscriber), which is then given what is not a field.
-            $made = $this->contents->create($struct->taxonomy, $identifier, $names, $struct->mainLanguageCode, $struct->parentId, $descriptions, $imageContentId, $struct->icon, $struct->color);
-            $row = $this->entries->findByContentId($made['contentId']) ?? throw new \LogicException(sprintf('The content %d was published but no entry follows it.', $made['contentId']));
-            $extra = $made['rowValues'];
-            if ($struct->remoteId !== null) {
-                $extra['remote_id'] = $struct->remoteId;
-            }
-            if ($extra !== []) {
-                $this->entries->update($row->id, $extra);
-                $this->purge([$row->id]);
-            }
-
-            return $this->loadEntry($row->id);
-        }
-
-        $id = $this->entries->insertAndRebuild($struct->taxonomy, $identifier, $struct->parentId, $struct->mainLanguageCode, $names, $struct->icon, $struct->color, $struct->remoteId, $descriptions, $imageContentId);
+        $id = $this->writer->create(
+            $struct->taxonomy,
+            $identifier,
+            $names,
+            $struct->mainLanguageCode,
+            $struct->parentId,
+            $this->checkDescriptions($struct->descriptions),
+            $struct->imageContentId !== null && $struct->imageContentId > 0 ? $struct->imageContentId : null,
+            $struct->remoteId,
+        );
 
         $entry = $this->loadEntry($id);
         $this->dispatcher->dispatch(new AfterCreateEntryEvent($struct, $entry));
@@ -175,53 +146,23 @@ final class TaxonomyService implements TaxonomyServiceInterface
     {
         $this->requireManage($entry->taxonomy);
         $current = $this->loadEntry($entry->id);
-        $values = [];
 
+        $identifier = null;
         if ($struct->identifier !== null && $struct->identifier !== $current->identifier) {
             $identifier = $this->checkIdentifier($struct->identifier);
             $this->assertIdentifierFree($current->taxonomy, $identifier, $current->id);
-            $values['identifier'] = $identifier;
         }
+        $names = null;
         if ($struct->names !== null) {
             $names = $this->checkNames($struct->names, $current->mainLanguageCode);
             $this->assertNamesFree($current->taxonomy, $current->parentId, $names, $current->id);
-            $values['names'] = $names;
         }
-        if ($struct->icon !== null) {
-            $values['icon'] = $struct->icon === '' ? null : $struct->icon;
-        }
-        if ($struct->color !== null) {
-            $values['color'] = $struct->color === '' ? null : $struct->color;
-        }
-        if ($struct->descriptions !== null) {
-            $values['descriptions'] = $this->checkDescriptions($struct->descriptions);
-        }
-        if ($struct->imageContentId !== null) {
-            $values['image_content_id'] = $struct->imageContentId > 0 ? $struct->imageContentId : null;
-        }
+        $descriptions = $struct->descriptions === null ? null : $this->checkDescriptions($struct->descriptions);
 
         $this->dispatcher->dispatch(new BeforeUpdateEntryEvent($current, $struct));
 
-        if ($this->contents !== null && $current->contentId !== null) {
-            // The change is made in the content; publishing it updates the row and sends the After events (ContentEventsSubscriber).
-            if ($values !== []) {
-                $rowValues = $this->contents->update($current, $values['identifier'] ?? null, $values['names'] ?? null, $values['descriptions'] ?? null, $struct->imageContentId, $struct->icon, $struct->color);
-                if ($rowValues !== []) {
-                    $this->entries->update($current->id, $rowValues);
-                    $this->purge([$current->id]);
-                }
-            }
-
-            return $this->loadEntry($current->id);
-        }
-
-        if ($values !== []) {
-            $this->entries->transactional(function () use ($current, $values): void {
-                $this->entries->update($current->id, $values);
-                // The siblings are ordered by name.
-                $this->entries->rebuild($current->taxonomy);
-            });
-            $this->purge([$current->id]);
+        if ($identifier !== null || $names !== null || $descriptions !== null || $struct->imageContentId !== null) {
+            $this->writer->update($current, $identifier, $names, $descriptions, $struct->imageContentId);
         }
 
         $updated = $this->loadEntry($current->id);
@@ -239,7 +180,7 @@ final class TaxonomyService implements TaxonomyServiceInterface
             if ($newParent->taxonomy !== $current->taxonomy) {
                 throw new InvalidTaxonomyEntry('An entry cannot move to another taxonomy.');
             }
-            if ($newParent->id === $current->id || in_array($current->id, $newParent->path, true)) {
+            if ($newParent->id === $current->id || \in_array($current->id, $newParent->path, true)) {
                 throw new InvalidTaxonomyEntry('An entry cannot move into itself or below itself.');
             }
         }
@@ -247,19 +188,7 @@ final class TaxonomyService implements TaxonomyServiceInterface
 
         $this->dispatcher->dispatch(new BeforeMoveEntryEvent($current, $newParent));
 
-        if ($this->contents !== null && $current->contentId !== null) {
-            // The parent is a field of the content: publishing it moves the row (ContentEventsSubscriber).
-            $this->contents->setParent($current, $newParent?->id);
-
-            return $this->loadEntry($current->id);
-        }
-
-        $this->entries->transactional(function () use ($current, $newParent): void {
-            $this->entries->update($current->id, ['parent_id' => $newParent?->id]);
-            $this->entries->rebuild($current->taxonomy);
-        });
-        // The level and the path of everything below the entry change too.
-        $this->purge($this->entries->findSubtreeIds($current->id));
+        $this->writer->move($current, $newParent?->id);
 
         $moved = $this->loadEntry($current->id);
         $this->dispatcher->dispatch(new AfterMoveEntryEvent($current, $newParent, $moved));
@@ -273,176 +202,25 @@ final class TaxonomyService implements TaxonomyServiceInterface
         $current = $this->loadEntry($entry->id);
         $this->dispatcher->dispatch(new BeforeDeleteEntryEvent($current));
 
-        $ids = $this->entries->findSubtreeIds($current->id);
-        $total = \count($ids);
+        $ids = $this->entries->subtreeIds($current);
+        $this->writer->delete($current->id);
+        // The contents that had the entries lose them (the same is done when the content is deleted from the content browser).
+        $this->assignments->deleteByEntries($ids);
 
-        if ($this->contents !== null) {
-            // The contents go first and the rows follow (ContentEventsSubscriber, which also sends the After event for them).
-            foreach ($this->entries->findByIds($ids) as $doomed) {
-                if ($doomed->contentId === null || $this->entries->findById($doomed->id) === null) {
-                    continue;
-                }
-                try {
-                    $this->contents->delete($doomed->contentId);
-                } catch (NotFoundException) {
-                    // Gone with the content of its parent.
-                }
-            }
-            // What is left has no content: it is removed below.
-            $ids = array_values(array_intersect($ids, array_keys($this->entries->findByIds($ids))));
-            if ($ids === []) {
-                $this->purge($this->entries->findSubtreeIds($current->id));
-
-                return $total;
-            }
-        }
-
-        $this->entries->transactional(function () use ($ids, $current): void {
-            $this->assignments->deleteByEntries($ids);
-            $this->entries->delete($ids);
-            $this->entries->rebuild($current->taxonomy);
-        });
-        $this->purge($ids);
-
-        $this->dispatcher->dispatch(new AfterDeleteEntryEvent($current, \count($ids)));
-
-        return $total;
-    }
-
-    /**
-     * Ties an entry that has no content to the content that is being made for it (masilia:taxonomies:create-contents), so that
-     * publishing the content updates the row instead of adding another one.
-     *
-     * @internal
-     */
-    public function linkContent(int $entryId, int $contentId): void
-    {
-        $this->entries->update($entryId, ['content_id' => $contentId]);
-        $this->purge([$entryId]);
-    }
-
-    /**
-     * The row of the entry whose content is $contentId, made or brought up to date from what the content says (identifier, names,
-     * main language, parent). Called when the content is published: who may publish the content may do it, so the permission
-     * masilia_taxonomy/manage is not asked here.
-     *
-     * @internal for the synchronisation with the contents (ContentSynchronizer)
-     *
-     * @param array<string, string> $names
-     * @param array{descriptions?: array<string, string>, image_content_id?: ?int, icon?: ?string, color?: ?string} $attributes what the fields of the content give to the row; a key is there only when the content type has that field
-     *
-     * @throws InvalidTaxonomyEntry
-     */
-    public function upsertFromContent(int $contentId, string $taxonomy, string $identifier, array $names, string $mainLanguage, ?int $parentId, array $attributes = []): TaxonomyEntry
-    {
-        $this->assertTaxonomy($taxonomy);
-        $identifier = $this->checkIdentifier($identifier);
-        $names = $this->checkNames($names, $mainLanguage);
-        $this->assertParent($taxonomy, $parentId, null);
-
-        $current = $this->entries->findByContentId($contentId);
-        if ($current === null) {
-            $this->assertIdentifierFree($taxonomy, $identifier, null);
-            $id = $this->entries->insertAndRebuild($taxonomy, $identifier, $parentId, $mainLanguage, $names, $attributes['icon'] ?? null, $attributes['color'] ?? null, null, $attributes['descriptions'] ?? [], $attributes['image_content_id'] ?? null, $contentId);
-            $entry = $this->loadEntry($id);
-            $this->dispatcher->dispatch(new AfterCreateEntryEvent(new TaxonomyEntryCreateStruct($taxonomy, $identifier, $names, $mainLanguage, $parentId), $entry));
-
-            return $entry;
-        }
-
-        $this->assertIdentifierFree($current->taxonomy, $identifier, $current->id);
-        $this->assertParent($current->taxonomy, $parentId, $current);
-
-        $values = [];
-        if ($identifier !== $current->identifier) {
-            $values['identifier'] = $identifier;
-        }
-        if ($names !== $current->names) {
-            $values['names'] = $names;
-        }
-        if ($mainLanguage !== $current->mainLanguageCode) {
-            $values['main_language'] = $mainLanguage;
-        }
-        foreach (['descriptions' => $current->descriptions, 'image_content_id' => $current->imageContentId, 'icon' => $current->icon, 'color' => $current->color] as $column => $now) {
-            if (\array_key_exists($column, $attributes) && $attributes[$column] !== $now) {
-                $values[$column] = $attributes[$column];
-            }
-        }
-        $moved = $parentId !== $current->parentId;
-        if ($moved) {
-            $values['parent_id'] = $parentId;
-        }
-        if ($values === []) {
-            return $current;
-        }
-
-        $this->entries->transactional(function () use ($current, $values): void {
-            $this->entries->update($current->id, $values);
-            $this->entries->rebuild($current->taxonomy);
-        });
-        // A move changes the level and the path of everything below the entry; a rename only the entry.
-        $this->purge($moved ? $this->entries->findSubtreeIds($current->id) : [$current->id]);
-
-        $updated = $this->loadEntry($current->id);
-        $this->dispatcher->dispatch(new AfterUpdateEntryEvent($current, new TaxonomyEntryUpdateStruct($identifier, $names), $updated));
-        if ($moved) {
-            $this->dispatcher->dispatch(new AfterMoveEntryEvent($current, $parentId === null ? null : $this->loadEntry($parentId), $updated));
-        }
-
-        return $updated;
-    }
-
-    /**
-     * Whether the content is the content of an entry that can be published as it is: the identifier is free, the parent is of the
-     * taxonomy and is not the entry or something below it. The same rules as upsertFromContent, without writing.
-     *
-     * @internal for the synchronisation with the contents
-     *
-     * @throws InvalidTaxonomyEntry
-     */
-    public function checkContentEntry(?int $contentId, string $taxonomy, string $identifier, ?int $parentId): void
-    {
-        $this->assertTaxonomy($taxonomy);
-        $identifier = $this->checkIdentifier($identifier);
-        $current = $contentId === null ? null : $this->entries->findByContentId($contentId);
-        $this->assertIdentifierFree($taxonomy, $identifier, $current?->id);
-        $this->assertParent($taxonomy, $parentId, $current);
-    }
-
-    /**
-     * Removes the row of the entry whose content is $contentId, and what is below it (the contents of the descendants are the caller's).
-     *
-     * @internal for the synchronisation with the contents
-     */
-    public function removeForContent(int $contentId): int
-    {
-        $current = $this->entries->findByContentId($contentId);
-        if ($current === null) {
-            return 0;
-        }
-
-        // The content is already gone: the Before event was sent by the service that asked for the deletion.
-        $ids = $this->entries->findSubtreeIds($current->id);
-        $this->entries->transactional(function () use ($ids, $current): void {
-            $this->assignments->deleteByEntries($ids);
-            $this->entries->delete($ids);
-            $this->entries->rebuild($current->taxonomy);
-        });
-        $this->purge($ids);
         $this->dispatcher->dispatch(new AfterDeleteEntryEvent($current, \count($ids)));
 
         return \count($ids);
     }
 
-    /** The parent must exist, be of the taxonomy, and not be the entry itself or one of its descendants. */
+    /** The parent must exist and be of the taxonomy; the entry may not go under itself or under something below it. */
     private function assertParent(string $taxonomy, ?int $parentId, ?TaxonomyEntry $entry): void
     {
         if ($parentId === null) {
             return;
         }
-        $parent = $this->entries->findById($parentId) ?? throw new InvalidTaxonomyEntry(sprintf('The parent entry %d does not exist.', $parentId));
+        $parent = $this->entries->find($parentId) ?? throw new InvalidTaxonomyEntry(sprintf('The parent entry %d does not exist.', $parentId));
         if ($parent->taxonomy !== $taxonomy) {
-            throw new InvalidTaxonomyEntry(sprintf('The parent "%s" belongs to the taxonomy "%s", not "%s".', $parent->getName(), $parent->taxonomy, $taxonomy));
+            throw new InvalidTaxonomyEntry(sprintf('The parent %d belongs to the taxonomy "%s", not "%s".', $parent->id, $parent->taxonomy, $taxonomy));
         }
         if ($entry !== null && ($parent->id === $entry->id || \in_array($entry->id, $parent->path, true))) {
             throw new InvalidTaxonomyEntry(sprintf('The entry "%s" cannot go under itself or under something below it.', $entry->getName()));
@@ -520,7 +298,8 @@ final class TaxonomyService implements TaxonomyServiceInterface
      */
     private function assertNamesFree(string $taxonomy, ?int $parentId, array $names, ?int $exceptId): void
     {
-        foreach ($this->entries->findChildren($taxonomy, $parentId) as $sibling) {
+        $siblings = $parentId === null ? $this->entries->roots($taxonomy) : $this->entries->children($this->loadEntry($parentId));
+        foreach ($siblings as $sibling) {
             if ($sibling->id === $exceptId) {
                 continue;
             }

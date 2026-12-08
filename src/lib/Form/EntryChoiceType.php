@@ -76,7 +76,7 @@ final class EntryChoiceType extends AbstractType
         $view->vars['taxonomy'] = $options['taxonomy'];
         $view->vars['root_entry_id'] = $options['rootEntryId'];
         $view->vars['language_code'] = $options['languageCode'];
-        $view->vars['can_create'] = $options['allowCreate'] && $options['taxonomy'] !== '' && $this->authorization->isGranted(new Attribute('masilia_taxonomy', 'manage'));
+        $view->vars['can_create'] = (bool) $options['allowCreate'] && $options['taxonomy'] !== '' && $this->authorization->isGranted(new Attribute('masilia_taxonomy', 'manage'));
     }
 
     public function buildForm(FormBuilderInterface $builder, array $options): void

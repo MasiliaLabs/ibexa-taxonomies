@@ -42,6 +42,12 @@ class AssignmentGateway implements StorageGatewayInterface
         ));
     }
 
+    /** @return list<int> the ids of the entries that have at least one assignment */
+    public function findDistinctEntryIds(): array
+    {
+        return array_map('intval', $this->connection->fetchFirstColumn('SELECT DISTINCT entry_id FROM '.self::TABLE.' ORDER BY entry_id'));
+    }
+
     /** @param list<int> $entryIds */
     public function replace(int $contentId, int $versionNo, int $fieldId, array $entryIds): void
     {

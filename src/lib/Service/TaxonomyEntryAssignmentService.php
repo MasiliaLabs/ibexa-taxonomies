@@ -7,14 +7,14 @@ namespace Masilia\IbexaTaxonomies\Service;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyEntryAssignmentServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
-use Masilia\IbexaTaxonomies\Persistence\EntryGateway;
+use Masilia\IbexaTaxonomies\Tree\EntryReader;
 
 /** @internal */
 final class TaxonomyEntryAssignmentService implements TaxonomyEntryAssignmentServiceInterface
 {
     public function __construct(
         private readonly AssignmentGateway $assignments,
-        private readonly EntryGateway $entries,
+        private readonly EntryReader $entries,
         private readonly BulkAssigner $bulk,
     ) {
     }
@@ -27,14 +27,14 @@ final class TaxonomyEntryAssignmentService implements TaxonomyEntryAssignmentSer
     public function loadEntriesOf(int $contentId, int $versionNo, int $fieldId): array
     {
         $ids = $this->assignments->findEntryIds($fieldId, $versionNo);
-        $entries = $this->entries->findByIds($ids);
+        $entries = $this->entries->findMany($ids);
 
         return array_values(array_filter(array_map(static fn (int $id): ?TaxonomyEntry => $entries[$id] ?? null, $ids)));
     }
 
     public function loadContentIds(TaxonomyEntry $entry, bool $withDescendants = false): array
     {
-        return $this->assignments->findContentIds($withDescendants ? $this->entries->findSubtreeIds($entry->id) : [$entry->id]);
+        return $this->assignments->findContentIds($withDescendants ? $this->entries->subtreeIds($entry) : [$entry->id]);
     }
 
     public function countUsages(TaxonomyEntry $entry): int
@@ -49,7 +49,7 @@ final class TaxonomyEntryAssignmentService implements TaxonomyEntryAssignmentSer
 
     public function assign(int $contentId, int $versionNo, int $fieldId, array $entryIds): void
     {
-        $this->assignments->replace($contentId, $versionNo, $fieldId, array_keys($this->entries->findByIds($entryIds)));
+        $this->assignments->replace($contentId, $versionNo, $fieldId, array_keys($this->entries->findMany($entryIds)));
     }
 
     public function unassign(int $contentId, int $versionNo, int $fieldId): void

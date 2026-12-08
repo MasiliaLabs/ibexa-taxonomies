@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+  <file source-language="en" target-language="en" datatype="plaintext" original="file.ext">
+    <body>
+      <trans-unit id="role.policy.masilia_taxonomy" resname="role.policy.masilia_taxonomy">
+        <source>Taxonomies</source>
+        <target>Taxonomies</target>
+        <note>key: role.policy.masilia_taxonomy</note>
+      </trans-unit>
+      <trans-unit id="role.policy.masilia_taxonomy.all_functions" resname="role.policy.masilia_taxonomy.all_functions">
+        <source>Taxonomies / All functions</source>
+        <target>Taxonomies / All functions</target>
+        <note>key: role.policy.masilia_taxonomy.all_functions</note>
+      </trans-unit>
+      <trans-unit id="role.policy.masilia_taxonomy.read" resname="role.policy.masilia_taxonomy.read">
+        <source>Taxonomies / Read</source>
+        <target>Taxonomies / Read</target>
+        <note>key: role.policy.masilia_taxonomy.read</note>
+      </trans-unit>
+      <trans-unit id="role.policy.masilia_taxonomy.manage" resname="role.policy.masilia_taxonomy.manage">
+        <source>Taxonomies / Manage</source>
+        <target>Taxonomies / Manage</target>
+        <note>key: role.policy.masilia_taxonomy.manage</note>
+      </trans-unit>
+      <trans-unit id="role.policy.masilia_taxonomy.assign" resname="role.policy.masilia_taxonomy.assign">
+        <source>Taxonomies / Assign</source>
+        <target>Taxonomies / Assign</target>
+        <note>key: role.policy.masilia_taxonomy.assign</note>
+      </trans-unit>
+    </body>
+  </file>
+</xliff>

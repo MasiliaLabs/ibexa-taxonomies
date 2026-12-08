@@ -27,13 +27,10 @@ final class MasiliaIbexaTaxonomiesExtension extends Extension implements Prepend
                     'field_templates' => [['template' => '@MasiliaIbexaTaxonomies/ui/field_type/view/content_fields.html.twig', 'priority' => 0]],
                     'fielddefinition_settings_templates' => [['template' => '@MasiliaIbexaTaxonomies/ui/field_type/view/fielddefinition_settings.html.twig', 'priority' => 0]],
                     'fielddefinition_edit_templates' => [['template' => '@MasiliaIbexaTaxonomies/content_type/field_types.html.twig', 'priority' => 0]],
+                    // The role pages show the value of a limitation with a block named after it: the one of the "Taxonomy" limitation.
+                    'limitation_value_templates' => [['template' => '@MasiliaIbexaTaxonomies/ui/limitation/taxonomy_value.html.twig', 'priority' => 0]],
                 ],
                 'admin_group' => [
-                    'content_view' => ['full' => ['masilia_taxonomy_entry' => [
-                        'controller' => 'Masilia\\Bundle\\IbexaTaxonomies\\Controller\\EntryRedirectController::locationViewAction',
-                        'template' => '@MasiliaIbexaTaxonomies/themes/standard/taxonomy/entry.html.twig',
-                        'match' => ['@Masilia\\IbexaTaxonomies\\View\\IsEntryContentMatcher' => true],
-                    ]]],
                     'admin_ui_forms' => [
                         'content_edit' => [
                             'form_templates' => [['template' => '@MasiliaIbexaTaxonomies/ui/field_type/edit/masilia_taxonomy.html.twig', 'priority' => 0]],
@@ -45,7 +42,8 @@ final class MasiliaIbexaTaxonomiesExtension extends Extension implements Prepend
         // The texts of the taxonomy page (React) come from the translation domain of this bundle, published to the scripts of the admin.
         $container->prependExtensionConfig('bazinga_js_translation', ['active_domains' => ['masilia_ibexa_taxonomies']]);
         // The type of an entry, for GraphQL, when ibexa/graphql is there.
-        if (isset($container->getParameter('kernel.bundles')['OverblogGraphQLBundle'])) {
+        $bundles = $container->getParameter('kernel.bundles');
+        if (\is_array($bundles) && isset($bundles['OverblogGraphQLBundle'])) {
             $container->prependExtensionConfig('overblog_graphql', [
                 'definitions' => ['mappings' => ['types' => [['type' => 'yaml', 'dir' => __DIR__.'/../Resources/config/graphql', 'suffix' => '.types']]]],
             ]);
@@ -85,7 +83,6 @@ final class MasiliaIbexaTaxonomiesExtension extends Extension implements Prepend
 
         // Siteaccess-aware settings (ibexa.site_access.config.<scope>.masilia_taxonomy.*): the size of a subtree that can be deleted at
         // once (0: no limit) and how many contents the "used by" dialog lists.
-        $container->setParameter('ibexa.site_access.config.default.masilia_taxonomy.admin_ui.delete_subtree_size_limit', 100);
         $container->setParameter('ibexa.site_access.config.default.masilia_taxonomy.admin_ui.contents_limit', 100);
 
         $config = $this->processConfiguration(new Configuration(), $configs);

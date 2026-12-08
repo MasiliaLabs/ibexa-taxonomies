@@ -1,0 +1,19 @@
+{% trans_default_domain 'masilia_ibexa_taxonomies' %}
+
+<div class="ibexa-details">
+    <section class="ibexa-details__item">
+        <h3 class="ibexa-details__item-title">{{ 'usage.title'|trans({ '%count%': usage_total }) }}</h3>
+        {% if usage_items is empty %}
+            <p class="text-muted">{{ 'usage.empty'|trans }}</p>
+        {% else %}
+            <ul class="list-unstyled">
+                {% for item in usage_items %}
+                    <li><a href="{{ path('ibexa.content.view', { contentId: item.contentId, locationId: item.locationId }) }}">{{ item.name }}</a></li>
+                {% endfor %}
+            </ul>
+            {% if usage_total > usage_items|length %}
+                <p class="text-muted">{{ 'usage.more'|trans({ '%shown%': usage_items|length, '%total%': usage_total }) }}</p>
+            {% endif %}
+        {% endif %}
+    </section>
+</div>

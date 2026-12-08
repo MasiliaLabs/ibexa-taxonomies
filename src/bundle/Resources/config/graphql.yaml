@@ -9,6 +9,9 @@ services:
             - { name: overblog_graphql.query, alias: MasiliaTaxonomyEntries, method: resolveEntries }
             - { name: overblog_graphql.query, alias: MasiliaTaxonomyEntryParent, method: resolveParent }
             - { name: overblog_graphql.query, alias: MasiliaTaxonomyEntryName, method: resolveName }
+            - { name: overblog_graphql.query, alias: MasiliaTaxonomyEntryChildren, method: resolveChildren }
+            - { name: overblog_graphql.query, alias: MasiliaTaxonomyEntryContent, method: resolveContent }
+            - { name: overblog_graphql.query, alias: MasiliaTaxonomyEntryNames, method: resolveNames }
 
     Masilia\Bundle\IbexaTaxonomies\GraphQL\AssignmentFieldDefinitionMapper:
         decorates: Ibexa\Contracts\GraphQL\Schema\Domain\Content\Mapper\FieldDefinition\FieldDefinitionMapper

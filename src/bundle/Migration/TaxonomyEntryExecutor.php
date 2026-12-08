@@ -24,8 +24,6 @@ use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryUpdateStruct;
  *     identifier: energy
  *     names: { eng-GB: Energy, fre-FR: Énergie }        # main_language: the first one, unless given
  *     parent: { identifier: climate }                   # or { id: 3 }, { remote_id: … }, or parent_id: 'reference:climate_id'; leave out for the top
- *     icon: bolt
- *     color: '#F59E0B'
  *     descriptions: { eng-GB: … }
  *     image_content_id: 123
  *     remote_id: energy
@@ -66,8 +64,6 @@ final class TaxonomyEntryExecutor extends RepositoryExecutor
                 array_map('strval', $names),
                 $main,
                 $this->parentId($step, $taxonomy),
-                isset($step->dsl['icon']) ? (string) $this->resolveReference($step->dsl['icon']) : null,
-                isset($step->dsl['color']) ? (string) $this->resolveReference($step->dsl['color']) : null,
                 isset($step->dsl['remote_id']) ? (string) $this->resolveReference($step->dsl['remote_id']) : null,
                 isset($step->dsl['descriptions']) ? array_map('strval', (array) $this->resolveReferencesRecursively($step->dsl['descriptions'])) : [],
                 isset($step->dsl['image_content_id']) ? (int) $this->resolveReference($step->dsl['image_content_id']) : null,
@@ -97,8 +93,6 @@ final class TaxonomyEntryExecutor extends RepositoryExecutor
             $updated = $this->taxonomies->updateEntry($entry, new TaxonomyEntryUpdateStruct(
                 isset($step->dsl['identifier']) ? (string) $this->resolveReference($step->dsl['identifier']) : null,
                 isset($step->dsl['names']) ? array_map('strval', (array) $this->resolveReferencesRecursively($step->dsl['names'])) : null,
-                isset($step->dsl['icon']) ? (string) $this->resolveReference($step->dsl['icon']) : null,
-                isset($step->dsl['color']) ? (string) $this->resolveReference($step->dsl['color']) : null,
                 isset($step->dsl['descriptions']) ? array_map('strval', (array) $this->resolveReferencesRecursively($step->dsl['descriptions'])) : null,
                 isset($step->dsl['image_content_id']) ? (int) $this->resolveReference($step->dsl['image_content_id']) : null,
             ));

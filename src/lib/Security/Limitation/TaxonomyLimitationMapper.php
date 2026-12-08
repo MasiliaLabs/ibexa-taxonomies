@@ -34,6 +34,7 @@ final class TaxonomyLimitationMapper extends MultipleSelectionBasedMapper implem
     {
         return array_values(array_filter(
             array_map(fn (string $name): ?string => \in_array($name, $this->configuration->getTaxonomies(), true) ? $this->configuration->getLabel($name) : null, $limitation->limitationValues),
+            static fn (?string $label): bool => $label !== null,
         ));
     }
 }

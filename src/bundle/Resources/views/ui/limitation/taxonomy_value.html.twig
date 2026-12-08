@@ -1,0 +1,4 @@
+{# How the role pages of the admin show the "Taxonomy" limitation: the labels of the taxonomies the policy reaches (see TaxonomyLimitationMapper). #}
+{% block ibexa_limitation_taxonomy_value %}
+    {{ values|join(', ') }}
+{% endblock %}

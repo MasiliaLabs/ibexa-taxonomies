@@ -27,14 +27,20 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
  * Makes taxonomy entries of the tag / category contents of a folder: the hierarchy is the one of their locations, the names are those of
- * every translation, the icon and the colour are kept, and the remote id of the content becomes the remote id of the entry (that is how
- * masilia:taxonomies:convert-field finds the entry of an old relation). Run again, it creates only what is missing.
+ * every translation. The remote id of the entry is made from the remote id of the old content (a remote id is unique among the contents,
+ * and the entry is a content of its own): that is how masilia:taxonomies:convert-field finds the entry of an old relation. Run again, it creates only what is missing.
  *
  * @internal
  */
 #[AsCommand(name: 'masilia:taxonomies:import-from-content', description: 'Create taxonomy entries from the tag / category contents under a folder')]
 final class ImportFromContentCommand extends Command
 {
+    /** The remote id of the entry made from the content that has this remote id. */
+    public static function entryRemoteId(string $contentRemoteId): string
+    {
+        return 'taxonomy-'.$contentRemoteId;
+    }
+
     public function __construct(
         private readonly TaxonomyServiceInterface $taxonomies,
         private readonly ContentService $contentService,
@@ -100,7 +106,7 @@ final class ImportFromContentCommand extends Command
             $parentId = $entryByLocation[$location->parentLocationId] ?? null;
 
             try {
-                $entry = $this->taxonomies->loadEntryByRemoteId($remoteId);
+                $entry = $this->taxonomies->loadEntryByRemoteId(self::entryRemoteId($remoteId));
                 $entryByLocation[$location->id] = $entry->id;
                 ++$existing;
                 continue;
@@ -115,8 +121,6 @@ final class ImportFromContentCommand extends Command
                 continue;
             }
 
-            $icon = $this->text($content, 'icon');
-            $color = $this->text($content, 'color');
             [$descriptions] = $this->names($content, 'description');
             $imageValue = $content->getFieldValue('image');
             $imageContentId = $imageValue instanceof \Ibexa\Core\FieldType\ImageAsset\Value && $imageValue->destinationContentId !== null ? (int) $imageValue->destinationContentId : null;
@@ -128,7 +132,7 @@ final class ImportFromContentCommand extends Command
             }
 
             try {
-                $entry = $this->taxonomies->createEntry(new TaxonomyEntryCreateStruct($taxonomy, $identifier, $names, $main, $parentId, $icon, $color, $remoteId, $descriptions, $imageContentId));
+                $entry = $this->taxonomies->createEntry(new TaxonomyEntryCreateStruct($taxonomy, $identifier, $names, $main, $parentId, self::entryRemoteId($remoteId), $descriptions, $imageContentId));
                 $entryByLocation[$location->id] = $entry->id;
                 ++$created;
             } catch (InvalidTaxonomyEntry $e) {
@@ -179,13 +183,5 @@ final class ImportFromContentCommand extends Command
         } catch (TaxonomyEntryNotFound) {
             return $slug;
         }
-    }
-
-    private function text(Content $content, string $field): ?string
-    {
-        $value = $content->getFieldValue($field);
-        $text = $value === null ? '' : trim((string) $value);
-
-        return $text === '' ? null : $text;
     }
 }

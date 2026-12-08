@@ -93,7 +93,7 @@ final class ConvertFieldCommand extends Command
                 foreach ($contentIds as $contentId) {
                     try {
                         $remoteId = $this->contentService->loadContentInfo($contentId)->remoteId;
-                        $entryIds[] = $this->taxonomies->loadEntryByRemoteId($remoteId)->id;
+                        $entryIds[] = $this->taxonomies->loadEntryByRemoteId(ImportFromContentCommand::entryRemoteId($remoteId))->id;
                     } catch (\Throwable) {
                         // The content is gone, or it was not imported as an entry.
                         ++$missing;

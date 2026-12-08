@@ -21,7 +21,7 @@ final class TaxonomyEntryKeyMapper implements TermAggregationKeyMapper
 
     public function map(Aggregation $aggregation, array $languageFilter, array $keys): array
     {
-        $entries = $this->taxonomies->loadEntries(array_map('intval', $keys));
+        $entries = $this->taxonomies->loadEntries(array_values(array_map('intval', $keys)));
         $result = [];
         foreach ($keys as $key) {
             foreach ($entries as $entry) {

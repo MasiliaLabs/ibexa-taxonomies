@@ -71,11 +71,9 @@ final class TaxonomyEntryVisitor extends ValueObjectVisitor
             $generator->endValueElement('imageContentId');
         }
 
-        foreach (['icon' => $entry->icon, 'color' => $entry->color, 'remoteId' => $entry->remoteId] as $name => $value) {
-            if ($value !== null) {
-                $generator->startValueElement($name, $value);
-                $generator->endValueElement($name);
-            }
+        if ($entry->remoteId !== null) {
+            $generator->startValueElement('remoteId', $entry->remoteId);
+            $generator->endValueElement('remoteId');
         }
     }
 }

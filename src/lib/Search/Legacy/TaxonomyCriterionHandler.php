@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Masilia\IbexaTaxonomies\Search\Legacy;
 
 use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
 use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriteriaConverter;
@@ -12,7 +13,7 @@ use Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler;
 use Masilia\Contracts\IbexaTaxonomies\Search\Criterion\TaxonomyEntryId;
 use Masilia\Contracts\IbexaTaxonomies\Search\Criterion\TaxonomySubtree;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
-use Masilia\IbexaTaxonomies\Persistence\EntryGateway;
+use Masilia\IbexaTaxonomies\Tree\EntryReader;
 
 /**
  * TaxonomyEntryId and TaxonomySubtree for the legacy search engine: the contents (by their published version) that have the entries,
@@ -22,6 +23,11 @@ use Masilia\IbexaTaxonomies\Persistence\EntryGateway;
  */
 final class TaxonomyCriterionHandler extends CriterionHandler
 {
+    public function __construct(Connection $connection, private readonly EntryReader $entries)
+    {
+        parent::__construct($connection);
+    }
+
     public function accept(CriterionInterface $criterion): bool
     {
         return $criterion instanceof TaxonomyEntryId;
@@ -31,7 +37,7 @@ final class TaxonomyCriterionHandler extends CriterionHandler
     public function handle(CriteriaConverter $converter, QueryBuilder $queryBuilder, CriterionInterface $criterion, array $languageSettings): string
     {
         \assert($criterion instanceof TaxonomyEntryId);
-        $ids = array_map('intval', (array) $criterion->value);
+        $ids = array_values(array_map('intval', (array) $criterion->value));
 
         $sub = $this->connection->createQueryBuilder();
         $sub->select('ta.content_id')
@@ -39,12 +45,14 @@ final class TaxonomyCriterionHandler extends CriterionHandler
             ->innerJoin('ta', 'ibexa_content', 'tc', 'tc.id = ta.content_id AND tc.current_version = ta.version_no');
 
         if ($criterion instanceof TaxonomySubtree) {
-            $sub->innerJoin('ta', EntryGateway::TABLE, 'te', 'te.id = ta.entry_id')
-                ->innerJoin('te', EntryGateway::TABLE, 'tr', 'tr.taxonomy = te.taxonomy AND te.lft >= tr.lft AND te.rgt <= tr.rgt')
-                ->where($sub->expr()->in('tr.id', $queryBuilder->createNamedParameter($ids, ArrayParameterType::INTEGER)));
-        } else {
-            $sub->where($sub->expr()->in('ta.entry_id', $queryBuilder->createNamedParameter($ids, ArrayParameterType::INTEGER)));
+            // The entries and everything below them, from the content tree.
+            $all = [];
+            foreach ($this->entries->findMany($ids) as $entry) {
+                $all = [...$all, ...$this->entries->subtreeIds($entry)];
+            }
+            $ids = array_values(array_unique($all));
         }
+        $sub->where($sub->expr()->in('ta.entry_id', $queryBuilder->createNamedParameter($ids, ArrayParameterType::INTEGER)));
 
         if ($criterion->target !== null) {
             $sub->innerJoin('ta', 'ibexa_content_field', 'tf', 'tf.id = ta.field_id AND tf.version = ta.version_no')

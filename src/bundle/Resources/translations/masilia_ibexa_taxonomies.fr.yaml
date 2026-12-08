@@ -12,3 +12,8 @@ edit_form:
 tab:
     name: Taxonomies
     empty: Aucune entrée choisie.
+usage:
+    tab: 'Utilisé par'
+    title: 'Utilisé par %count% contenus'
+    empty: 'Aucun contenu n’utilise cette entrée.'
+    more: 'Les %shown% premiers contenus sur %total%.'

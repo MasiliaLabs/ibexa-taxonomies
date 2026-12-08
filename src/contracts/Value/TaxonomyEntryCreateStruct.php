@@ -17,8 +17,6 @@ final class TaxonomyEntryCreateStruct
         public array $names,
         public string $mainLanguageCode,
         public ?int $parentId = null,
-        public ?string $icon = null,
-        public ?string $color = null,
         public ?string $remoteId = null,
         public array $descriptions = [],
         public ?int $imageContentId = null,

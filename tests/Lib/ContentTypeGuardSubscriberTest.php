@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Masilia\IbexaTaxonomies\Tests\Lib;
 
 use Ibexa\Contracts\Core\Repository\Events\ContentType\BeforeRemoveFieldDefinitionEvent;
+use Ibexa\Contracts\Core\Repository\Events\ContentType\BeforeUpdateContentTypeDraftEvent;
 use Ibexa\Contracts\Core\Repository\Events\ContentType\BeforeUpdateFieldDefinitionEvent;
+use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentTypeUpdateStruct;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinitionUpdateStruct;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
@@ -34,6 +36,16 @@ final class ContentTypeGuardSubscriberTest extends TestCase
     private function field(string $identifier, bool $required = true, bool $translatable = false): FieldDefinition
     {
         return new \Ibexa\Core\Repository\Values\ContentType\FieldDefinition(['identifier' => $identifier, 'isRequired' => $required, 'isTranslatable' => $translatable]);
+    }
+
+    public function testTheTypeOfAnEntryCannotStopBeingAContainer(): void
+    {
+        $this->guard->onUpdateType(new BeforeUpdateContentTypeDraftEvent($this->draft('taxonomy_entry_tags'), new ContentTypeUpdateStruct(['isContainer' => true])));
+        $this->guard->onUpdateType(new BeforeUpdateContentTypeDraftEvent($this->draft('article'), new ContentTypeUpdateStruct(['isContainer' => false])));
+        $this->addToAssertionCount(1);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->guard->onUpdateType(new BeforeUpdateContentTypeDraftEvent($this->draft('taxonomy_entry_tags'), new ContentTypeUpdateStruct(['isContainer' => false])));
     }
 
     public function testTheFieldsAnEntryIsReadFromCannotBeRemoved(): void

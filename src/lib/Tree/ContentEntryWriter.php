@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Masilia\IbexaTaxonomies\Tree;
+
+use Ibexa\Contracts\Core\Repository\ContentService;
+use Ibexa\Contracts\Core\Repository\ContentTypeService;
+use Ibexa\Contracts\Core\Repository\LocationService;
+use Ibexa\Contracts\Core\Repository\Repository;
+use Ibexa\Contracts\Core\Repository\Values\Content\ContentStruct;
+use Ibexa\Contracts\Core\Repository\Values\Content\Location;
+use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
+use Ibexa\Core\FieldType\ImageAsset\Value as ImageAssetValue;
+use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
+use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
+
+/**
+ * Works on the content item of the entries with the repository. The service has checked masilia_taxonomy/manage, so the content
+ * permissions are not asked again (sudo).
+ *
+ * @internal
+ */
+final class ContentEntryWriter implements EntryWriter
+{
+    public function __construct(
+        private readonly TaxonomyConfigurationInterface $configuration,
+        private readonly ContentService $contentService,
+        private readonly ContentTypeService $contentTypeService,
+        private readonly LocationService $locationService,
+        private readonly Repository $repository,
+    ) {
+    }
+
+    public function create(string $taxonomy, string $identifier, array $names, string $mainLanguage, ?int $parentId, array $descriptions, ?int $imageContentId, ?string $remoteId): int
+    {
+        return $this->repository->sudo(function () use ($taxonomy, $identifier, $names, $mainLanguage, $parentId, $descriptions, $imageContentId, $remoteId): int {
+            $type = $this->contentTypeService->loadContentTypeByIdentifier($this->configuration->getContentType($taxonomy));
+            $mapping = $this->configuration->getFieldMapping($taxonomy);
+            $struct = $this->contentService->newContentCreateStruct($type, $mainLanguage);
+            if ($remoteId !== null) {
+                $struct->remoteId = $remoteId;
+            }
+
+            foreach ($names as $language => $name) {
+                $this->setField($struct, $type, $mapping['name'], $name, $language, $mainLanguage);
+            }
+            $this->setField($struct, $type, $mapping['identifier'], $identifier, $mainLanguage, $mainLanguage);
+            $this->apply($struct, $type, $mapping, $mainLanguage, $descriptions, $imageContentId);
+
+            $parent = $this->parentLocation($taxonomy, $parentId);
+            $draft = $this->contentService->createContent($struct, [$this->locationService->newLocationCreateStruct($parent->id)]);
+
+            return $this->contentService->publishVersion($draft->versionInfo)->id;
+        });
+    }
+
+    public function update(TaxonomyEntry $entry, ?string $identifier, ?array $names, ?array $descriptions, ?int $imageContentId): void
+    {
+        $this->repository->sudo(function () use ($entry, $identifier, $names, $descriptions, $imageContentId): void {
+            $info = $this->contentService->loadContentInfo($entry->id);
+            $type = $this->contentTypeService->loadContentType($info->contentTypeId);
+            $mapping = $this->configuration->getFieldMapping($entry->taxonomy);
+            $draft = $this->contentService->createContentDraft($info);
+            $struct = $this->contentService->newContentUpdateStruct();
+            $struct->initialLanguageCode = $entry->mainLanguageCode;
+
+            if ($identifier !== null) {
+                $this->setField($struct, $type, $mapping['identifier'], $identifier, $entry->mainLanguageCode, $entry->mainLanguageCode);
+            }
+            foreach ($names ?? [] as $language => $name) {
+                $this->setField($struct, $type, $mapping['name'], $name, $language, $entry->mainLanguageCode);
+            }
+            if ($descriptions !== null) {
+                // A language the new descriptions leave out is emptied.
+                $descriptions += array_fill_keys(array_diff(array_keys($entry->descriptions), array_keys($descriptions)), '');
+            }
+            $this->apply($struct, $type, $mapping, $entry->mainLanguageCode, $descriptions ?? [], $imageContentId, $descriptions !== null);
+
+            $this->contentService->publishVersion($this->contentService->updateContent($draft->versionInfo, $struct)->versionInfo);
+        });
+    }
+
+    public function move(TaxonomyEntry $entry, ?int $parentId): void
+    {
+        $this->repository->sudo(function () use ($entry, $parentId): void {
+            $location = $this->locationService->loadLocation((int) $this->contentService->loadContentInfo($entry->id)->mainLocationId);
+            $this->locationService->moveSubtree($location, $this->parentLocation($entry->taxonomy, $parentId));
+        });
+    }
+
+    public function delete(int $id): void
+    {
+        $this->repository->sudo(function () use ($id): void {
+            $this->contentService->deleteContent($this->contentService->loadContentInfo($id));
+        });
+    }
+
+    /** The location the entries of the parent go under: the one of the parent entry, or the folder of the taxonomy. */
+    private function parentLocation(string $taxonomy, ?int $parentId): Location
+    {
+        if ($parentId === null) {
+            return $this->locationService->loadLocationByRemoteId($this->configuration->getParentLocationRemoteId($taxonomy));
+        }
+
+        return $this->locationService->loadLocation((int) $this->contentService->loadContentInfo($parentId)->mainLocationId);
+    }
+
+    /**
+     * Puts description and image in the fields the type has for them (an entry whose type has none cannot carry them).
+     *
+     * @param array<string, string> $mapping
+     * @param array<string, string> $descriptions
+     */
+    private function apply(ContentStruct $struct, ContentType $type, array $mapping, string $mainLanguage, array $descriptions, ?int $imageContentId, bool $descriptionsGiven = true): void
+    {
+        if ($descriptionsGiven) {
+            foreach ($descriptions as $language => $text) {
+                $this->setField($struct, $type, $mapping['description'], $text, $language, $mainLanguage);
+            }
+        }
+        if ($imageContentId !== null) {
+            $this->setField($struct, $type, $mapping['image'], new ImageAssetValue($imageContentId > 0 ? $imageContentId : null), $mainLanguage, $mainLanguage);
+        }
+    }
+
+    /** Sets a field of the type; a field the type does not have is left out, and a field that is not translatable only takes the main language. */
+    private function setField(ContentStruct $struct, ContentType $type, string $identifier, mixed $value, string $language, string $mainLanguage): void
+    {
+        $definition = $type->getFieldDefinition($identifier);
+        if ($definition === null) {
+            return;
+        }
+        if (!$definition->isTranslatable && $language !== $mainLanguage) {
+            return;
+        }
+
+        $struct->setField($identifier, $value, $definition->isTranslatable ? $language : null);
+    }
+}

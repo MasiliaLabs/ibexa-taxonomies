@@ -25,10 +25,10 @@ interface TaxonomyConfigurationInterface
     public function getParentLocationRemoteId(string $taxonomy): string;
 
     /**
-     * The fields of the content type that carry what the entry needs. identifier, parent and name are required; description, image,
-     * icon and color are used when the content type has a field of that name.
+     * The fields of the content type that carry what the entry needs. identifier and name are required; description and image are
+     * used when the content type has a field of that name. (The parent of an entry is the location of its content, not a field.)
      *
-     * @return array{identifier: string, parent: string, name: string, description: string, image: string, icon: string, color: string}
+     * @return array{identifier: string, name: string, description: string, image: string}
      */
     public function getFieldMapping(string $taxonomy): array;
 

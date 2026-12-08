@@ -23,7 +23,6 @@
         "ibexa/content-forms": "^5.0",
         "ibexa/core": "^5.0",
         "ibexa/rest": "^5.0",
-        "masilia/ibexa-admin-kit": "^0.2",
         "symfony/cache-contracts": "^3.5",
         "symfony/config": "^7.4",
         "symfony/console": "^7.4",
@@ -37,6 +36,7 @@
         "symfony/yaml": "^7.4"
     },
     "require-dev": {
+        "ibexa/graphql": "^5.0",
         "ibexa/solr": "^5.0",
         "masilia/ibexa-ai": "^3.0",
         "masilia/ibexa-dev-tools": "^0.2",

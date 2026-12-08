@@ -7,6 +7,7 @@ namespace Masilia\Bundle\IbexaTaxonomies\EventListener;
 use Ibexa\AdminUi\Menu\ContentCreateRightSidebarBuilder;
 use Ibexa\AdminUi\Menu\ContentEditRightSidebarBuilder;
 use Ibexa\AdminUi\Menu\Event\ConfigureMenuEvent;
+use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -44,7 +45,7 @@ final class EntrySidebarSubscriber implements EventSubscriberInterface
     private function keep(ConfigureMenuEvent $event, array $allowed): void
     {
         $type = $event->getOptions()['content_type'] ?? null;
-        if (!\is_object($type) || $this->configuration->getTaxonomyOfContentType($type->identifier) === null) {
+        if (!$type instanceof ContentType || $this->configuration->getTaxonomyOfContentType($type->identifier) === null) {
             return;
         }
 

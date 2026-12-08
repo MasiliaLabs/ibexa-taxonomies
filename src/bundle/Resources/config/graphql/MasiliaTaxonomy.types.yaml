@@ -6,10 +6,10 @@ MasiliaTaxonomyEntry:
             id:
                 type: "Int!"
                 resolve: "@=value.id"
-            contentId:
-                type: "Int"
-                description: "The content item of the entry"
-                resolve: "@=value.contentId"
+            _content:
+                type: "Content"
+                description: "The content item of the entry (its id is the id of the entry)"
+                resolve: "@=query('MasiliaTaxonomyEntryContent', value)"
             taxonomy:
                 type: "String!"
                 resolve: "@=value.taxonomy"
@@ -32,12 +32,27 @@ MasiliaTaxonomyEntry:
                     language:
                         type: "String"
                 resolve: "@=value.getDescription(args['language'])"
-            icon:
-                type: "String"
-                resolve: "@=value.icon"
-            color:
-                type: "String"
-                resolve: "@=value.color"
+            mainLanguageCode:
+                type: "String!"
+                resolve: "@=value.mainLanguageCode"
+            names:
+                type: "[MasiliaTaxonomyLocalizedText]"
+                description: "The name in every language the entry has"
+                resolve: "@=query('MasiliaTaxonomyEntryNames', value)"
+            children:
+                type: "[MasiliaTaxonomyEntry]"
+                description: "The entries directly below this one, in the order of the content tree"
+                resolve: "@=query('MasiliaTaxonomyEntryChildren', value)"
             parent:
                 type: "MasiliaTaxonomyEntry"
                 resolve: "@=query('MasiliaTaxonomyEntryParent', value)"
+
+MasiliaTaxonomyLocalizedText:
+    type: object
+    config:
+        description: "A text in one language"
+        fields:
+            languageCode:
+                type: "String!"
+            text:
+                type: "String!"

@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Masilia\Contracts\IbexaTaxonomies\Value;
 
-/** One entry of a taxonomy (a tag, a category): a node of the tree of its taxonomy. */
+/**
+ * One entry of a taxonomy (a tag, a category): a node of the tree of its taxonomy. An entry is a content item and its id is the id of
+ * that content; its parent is the entry whose content is the parent location.
+ */
 final readonly class TaxonomyEntry
 {
     /**
@@ -21,13 +24,9 @@ final readonly class TaxonomyEntry
         public ?int $parentId,
         public int $level,
         public array $path = [],
-        public ?string $icon = null,
-        public ?string $color = null,
         public ?string $remoteId = null,
         public array $descriptions = [],
         public ?int $imageContentId = null,
-        /** The content item of the entry: where its fields live (null for an entry that has none yet) */
-        public ?int $contentId = null,
     ) {
     }
 

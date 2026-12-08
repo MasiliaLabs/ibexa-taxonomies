@@ -2,6 +2,8 @@ services:
     Masilia\IbexaTaxonomies\Search\Legacy\TaxonomyCriterionHandler:
         parent: Ibexa\Core\Search\Legacy\Content\Common\Gateway\CriterionHandler
         autowire: false
+        arguments:
+            $entries: '@Masilia\IbexaTaxonomies\Tree\EntryReader'
         tags:
             - { name: ibexa.search.legacy.gateway.criterion_handler.content }
             - { name: ibexa.search.legacy.gateway.criterion_handler.location }

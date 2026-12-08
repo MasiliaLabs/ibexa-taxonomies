@@ -5,3 +5,6 @@ includes:
 parameters:
     paths:
         - src
+    excludePaths:
+        # Extends the executors of the Kaliop migration bundle, an optional dependency this package does not install.
+        - src/bundle/Migration

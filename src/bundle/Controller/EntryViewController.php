@@ -73,12 +73,10 @@ final class EntryViewController extends AbstractController
 
         // The content of the entry: the template draws its fields with ibexa_render_field.
         $content = null;
-        if ($entry->contentId !== null) {
-            try {
-                $content = $this->contentService->loadContent($entry->contentId, $languages);
-            } catch (\Throwable) {
-                // Not readable on this site: the page uses the values of the row.
-            }
+        try {
+            $content = $this->contentService->loadContent($entry->id, $languages);
+        } catch (\Throwable) {
+            // Not readable on this site: the page uses the values the entry has.
         }
 
         $image = null;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Masilia\IbexaTaxonomies\Validator;
 
 use Ibexa\Contracts\ContentForms\Data\Content\FieldData;
-use Masilia\IbexaTaxonomies\Persistence\EntryGateway;
+use Masilia\IbexaTaxonomies\Tree\EntryReader;
 use Symfony\Component\Form\Exception\UnexpectedTypeException;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
@@ -13,7 +13,7 @@ use Symfony\Component\Validator\ConstraintValidator;
 /** @internal */
 final class UniqueEntryIdentifierValidator extends ConstraintValidator
 {
-    public function __construct(private readonly EntryGateway $entries)
+    public function __construct(private readonly EntryReader $entries)
     {
     }
 

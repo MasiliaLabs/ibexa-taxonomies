@@ -15,8 +15,6 @@ final class TaxonomyEntryUpdateStruct
     public function __construct(
         public ?string $identifier = null,
         public ?array $names = null,
-        public ?string $icon = null,
-        public ?string $color = null,
         public ?array $descriptions = null,
         public ?int $imageContentId = null,
     ) {

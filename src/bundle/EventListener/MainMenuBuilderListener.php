@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Masilia\Bundle\IbexaTaxonomies\EventListener;
 
 use Ibexa\AdminUi\Menu\Event\ConfigureMenuEvent;
+use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
+use Ibexa\Contracts\Core\Repository\LocationService;
+use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Core\MVC\Symfony\Security\Authorization\Attribute;
 use Knp\Menu\ItemInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
@@ -13,7 +16,9 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
 /**
- * One item per taxonomy under the Admin group of the Ibexa sidebar, for those who may see the taxonomies.
+ * One item per taxonomy under the Admin group of the Ibexa sidebar, for those who may see the taxonomies. It opens the folder of the
+ * taxonomy in the standard location view: the content tree of Ibexa, rooted on that folder (see TaxonomyTreeRoots), is the tree of the
+ * entries.
  *
  * @internal
  */
@@ -23,6 +28,8 @@ final readonly class MainMenuBuilderListener implements EventSubscriberInterface
         private AuthorizationCheckerInterface $authorization,
         private TaxonomyConfigurationInterface $configuration,
         private TaxonomyAccess $access,
+        private LocationService $locationService,
+        private Repository $repository,
     ) {
     }
 
@@ -43,7 +50,12 @@ final readonly class MainMenuBuilderListener implements EventSubscriberInterface
             if (!$this->access->canRead($taxonomy)) {
                 continue;
             }
-            $admin->addChild('main__admin__masilia_taxonomy_'.$taxonomy, ['route' => 'masilia.ibexa_taxonomies.tree', 'routeParameters' => ['taxonomy' => $taxonomy]])
+            try {
+                $folder = $this->repository->sudo(fn (): \Ibexa\Contracts\Core\Repository\Values\Content\Location => $this->locationService->loadLocationByRemoteId($this->configuration->getParentLocationRemoteId($taxonomy)));
+            } catch (NotFoundException) {
+                continue; // The folder is not created yet (the migrations did not run): nothing to open.
+            }
+            $admin->addChild('main__admin__masilia_taxonomy_'.$taxonomy, ['route' => 'ibexa.content.view', 'routeParameters' => ['contentId' => $folder->contentId, 'locationId' => $folder->id]])
                 ->setLabel($this->configuration->getLabel($taxonomy))
                 ->setExtra('translation_domain', false)
                 ->setExtra('icon', 'assign-tag')

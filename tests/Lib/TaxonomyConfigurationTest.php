@@ -28,7 +28,7 @@ final class TaxonomyConfigurationTest extends TestCase
         self::assertSame('Topics', $configuration->getLabel('topics'));
         self::assertSame('taxonomy_entry_topics', $configuration->getContentType('topics'));
         self::assertSame('taxonomy_topics_folder', $configuration->getParentLocationRemoteId('topics'));
-        self::assertSame(['identifier' => 'identifier', 'parent' => 'parent', 'name' => 'name', 'description' => 'description', 'image' => 'image', 'icon' => 'icon', 'color' => 'color'], $configuration->getFieldMapping('topics'));
+        self::assertSame(['identifier' => 'identifier', 'name' => 'name', 'description' => 'description', 'image' => 'image'], $configuration->getFieldMapping('topics'));
     }
 
     public function testAFullShapeOverridesTheDefaults(): void
@@ -40,7 +40,7 @@ final class TaxonomyConfigurationTest extends TestCase
 
         self::assertSame('theme', $configuration->getContentType('themes'));
         self::assertSame('themes_root', $configuration->getParentLocationRemoteId('themes'));
-        self::assertSame(['identifier' => 'identifier', 'parent' => 'parent', 'name' => 'title', 'description' => 'description', 'image' => 'image', 'icon' => 'icon', 'color' => 'color'], $configuration->getFieldMapping('themes'));
+        self::assertSame(['identifier' => 'identifier', 'name' => 'title', 'description' => 'description', 'image' => 'image'], $configuration->getFieldMapping('themes'));
         self::assertSame('themes', $configuration->getTaxonomyOfContentType('theme'));
         self::assertSame('tags', $configuration->getTaxonomyOfContentType('taxonomy_entry_tags'));
         self::assertNull($configuration->getTaxonomyOfContentType('article'));

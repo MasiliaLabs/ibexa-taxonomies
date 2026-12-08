@@ -3,7 +3,6 @@ services:
         autowire: true
         autoconfigure: true
 
-    Masilia\IbexaTaxonomies\Persistence\EntryGateway: ~
     Masilia\IbexaTaxonomies\Persistence\AssignmentGateway: ~
 
     Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration:
@@ -13,13 +12,20 @@ services:
             $siteAccessService: '@Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface'
     Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface: '@Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration'
 
-    Masilia\IbexaTaxonomies\Service\EntryContentWriter:
+    Masilia\IbexaTaxonomies\Tree\ContentEntryWriter:
         arguments:
             $contentService: '@ibexa.api.service.content'
             $contentTypeService: '@ibexa.api.service.content_type'
             $locationService: '@ibexa.api.service.location'
             $repository: '@ibexa.api.repository'
-    Masilia\IbexaTaxonomies\Service\EntryContentWriterInterface: '@Masilia\IbexaTaxonomies\Service\EntryContentWriter'
+    Masilia\IbexaTaxonomies\Tree\EntryWriter: '@Masilia\IbexaTaxonomies\Tree\ContentEntryWriter'
+
+    # The content tree of the admin is rooted on the folders of the taxonomies (see the class).
+    Masilia\Bundle\IbexaTaxonomies\DependencyInjection\TaxonomyTreeRoots:
+        arguments:
+            $chain: !service_closure '@ibexa.config.resolver'
+        tags:
+            - { name: ibexa.site.config.resolver, priority: 200 }
 
     Masilia\IbexaTaxonomies\Security\TaxonomyAccess:
         arguments:
@@ -30,6 +36,8 @@ services:
             - { name: ibexa.permissions.limitation_type, alias: Taxonomy }
 
     Masilia\IbexaTaxonomies\Security\Limitation\TaxonomyLimitationMapper:
+        calls:
+            - [setFormTemplate, ['%ibexa.content_forms.limitation.multiple_selection.template%']]
         tags:
             - { name: ibexa.admin_ui.limitation.mapper.form, limitationType: Taxonomy }
             - { name: ibexa.admin_ui.limitation.mapper.value, limitationType: Taxonomy }
@@ -37,8 +45,6 @@ services:
     Masilia\IbexaTaxonomies\Service\TaxonomyService:
         arguments:
             $permissions: '@Ibexa\Contracts\Core\Repository\PermissionResolver'
-            $cache: '@cache.app.taggable'
-            $contents: '@Masilia\IbexaTaxonomies\Service\EntryContentWriterInterface'
     Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface:
         alias: Masilia\IbexaTaxonomies\Service\TaxonomyService
         public: true
@@ -72,26 +78,39 @@ services:
         tags:
             - { name: ibexa.field_type.indexable, alias: masilia_taxonomy_entry_assignment }
 
-    # --- The contents of the entries ---------------------------------------------------------------------------------
-    Masilia\IbexaTaxonomies\Event\ContentSynchronizer:
+    # --- The entries read from the content tree ----------------------------------------------------------------------
+    Masilia\IbexaTaxonomies\Tree\EntryFactory: ~
+    Masilia\IbexaTaxonomies\Tree\LocationEntryReader:
         arguments:
+            $locationService: '@ibexa.api.service.location'
             $contentService: '@ibexa.api.service.content'
+            $contentTypeService: '@ibexa.api.service.content_type'
+            $languageService: '@ibexa.api.service.language'
+            $repository: '@ibexa.api.repository'
+            $cache: '@cache.app.taggable'
+    Masilia\IbexaTaxonomies\Tree\EntryReader:
+        alias: Masilia\IbexaTaxonomies\Tree\LocationEntryReader
+        public: true
+    Masilia\Bundle\IbexaTaxonomies\EventListener\EntryTreeCacheSubscriber:
+        arguments:
+            $contentTypeService: '@ibexa.api.service.content_type'
             $repository: '@ibexa.api.repository'
 
+    # --- The contents of the entries ---------------------------------------------------------------------------------
     Masilia\IbexaTaxonomies\Event\ContentEventsSubscriber:
         arguments:
             $contentService: '@ibexa.api.service.content'
+            $contentTypeService: '@ibexa.api.service.content_type'
+            $locationService: '@ibexa.api.service.location'
+            $repository: '@ibexa.api.repository'
 
     Masilia\IbexaTaxonomies\Event\ContentEditValidationSubscriber: ~
     Masilia\IbexaTaxonomies\Event\ContentTypeGuardSubscriber: ~
-    Masilia\Bundle\IbexaTaxonomies\EventListener\EntryFormSubscriber: ~
     Masilia\Bundle\IbexaTaxonomies\EventListener\HideEntryTypesSubscriber:
         arguments:
             $contentTypeService: '@ibexa.api.service.content_type'
-    Masilia\Bundle\IbexaTaxonomies\EventListener\EntryParentFormExtension: ~
 
     Masilia\IbexaTaxonomies\Validator\UniqueEntryIdentifierValidator: ~
-    Masilia\IbexaTaxonomies\Validator\ValidEntryParentValidator: ~
 
     # --- Forms ---------------------------------------------------------------------------------------------------------
     Masilia\IbexaTaxonomies\Form\EntryChoiceType: ~
@@ -114,7 +133,6 @@ services:
         tags: ['controller.service_arguments']
         bind:
             $contentService: '@ibexa.api.service.content'
-            $contentTypeService: '@ibexa.api.service.content_type'
             $searchService: '@ibexa.api.service.search'
 
     Masilia\IbexaTaxonomies\View\IsEntryContentMatcher:
@@ -122,11 +140,21 @@ services:
 
     Masilia\Bundle\IbexaTaxonomies\EventListener\EntrySidebarSubscriber: ~
     Masilia\Bundle\IbexaTaxonomies\EventListener\CsrfTokenSubscriber: ~
-    Masilia\Bundle\IbexaTaxonomies\EventListener\MainMenuBuilderListener: ~
+    Masilia\Bundle\IbexaTaxonomies\EventListener\MainMenuBuilderListener:
+        arguments:
+            $locationService: '@ibexa.api.service.location'
+            $repository: '@ibexa.api.repository'
 
     Masilia\Bundle\IbexaTaxonomies\Tab\TaxonomyTab:
         arguments:
             $contentTypeService: '@ibexa.api.service.content_type'
+        tags:
+            - { name: ibexa.admin_ui.tab, group: location-view }
+
+    Masilia\Bundle\IbexaTaxonomies\Tab\EntryUsageTab:
+        arguments:
+            $contentTypeService: '@ibexa.api.service.content_type'
+            $contentService: '@ibexa.api.service.content'
         tags:
             - { name: ibexa.admin_ui.tab, group: location-view }
 
