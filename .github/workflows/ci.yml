@@ -7,6 +7,38 @@ on:
 
 jobs:
     php:
-        uses: MasiliaLabs/ibexa-dev-tools/.github/workflows/php.yml@main
+        uses: MasiliaLabs/ibexa-dev-tools/.github/workflows/php.yml@1.0.5
         with:
             extensions: curl, dom, gd, intl, pdo_mysql, sodium, xsl
+
+    admin:
+        name: Admin scripts
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: src/bundle/Resources/public/admin
+        env:
+            # The kit that Composer resolves for the constraint of composer.json (the version the package says it works with), not a clone.
+            MASILIA_ADMIN_KIT: ${{ github.workspace }}/vendor/masilia/ibexa-admin-kit/src/bundle/Resources/public/admin
+        steps:
+            - uses: actions/checkout@v4
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.3'
+                  coverage: none
+            # Ibexa 5.0 requires api-platform/core ~4.1.18 (ibexa/rest), and every 4.1 release is covered by these eight advisories (the fixes
+            # are in 4.3.22, 4.4.11 and 5.0.11, which ibexa/rest does not allow yet): Composer would refuse to resolve any package that depends
+            # on ibexa/rest. Only these IDs are ignored, on this runner only (the global config.json): any other advisory still fails the build.
+            # Remove this step when ibexa/rest allows a fixed api-platform/core.
+            - run: composer config -g --json --merge policy.advisories.ignore-id '{"PKSA-yw1m-4rb2-k62j":"api-platform/core 4.1 is pinned by ibexa/rest","PKSA-7hp8-6jmc-8rnm":"api-platform/core 4.1 is pinned by ibexa/rest","PKSA-8zrx-kb98-ks5r":"api-platform/core 4.1 is pinned by ibexa/rest","PKSA-tmwv-kd81-1s1f":"api-platform/core 4.1 is pinned by ibexa/rest","PKSA-xfg8-539h-2dnq":"api-platform/core 4.1 is pinned by ibexa/rest","PKSA-73fb-bh12-j3mr":"api-platform/core 4.1 is pinned by ibexa/rest","PKSA-4tv9-q4tx-dtbw":"api-platform/core 4.1 is pinned by ibexa/rest","PKSA-6qnp-f1m6-z5rd":"api-platform/core 4.1 is pinned by ibexa/rest"}'
+            # The kit and the checker of its imports (masilia/ibexa-dev-tools) are what this job needs: plugins and scripts are not run.
+            - run: composer install --no-interaction --no-progress --no-plugins --no-scripts --ignore-platform-reqs
+              working-directory: ${{ github.workspace }}
+            - name: The imports of the kit use its entry points only
+              run: vendor/bin/masilia-check-kit-imports src
+              working-directory: ${{ github.workspace }}
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+            # The tests need no package: Node reads the TypeScript sources as they are.
+            - run: node --experimental-strip-types --import ./test-hooks/register.mjs --test tree/*.test.ts
