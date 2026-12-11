@@ -25,6 +25,7 @@ use Ibexa\Core\Base\Exceptions\BadStateException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
+use Masilia\IbexaTaxonomies\Search\EntryReindexer;
 use Masilia\IbexaTaxonomies\Tree\EntryReader;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -51,6 +52,7 @@ final class ContentEventsSubscriber implements EventSubscriberInterface
         private readonly ContentTypeService $contentTypeService,
         private readonly LocationService $locationService,
         private readonly Repository $repository,
+        private readonly EntryReindexer $reindexer,
     ) {
     }
 
@@ -128,11 +130,7 @@ final class ContentEventsSubscriber implements EventSubscriberInterface
 
     public function onDelete(DeleteContentEvent $event): void
     {
-        $id = $event->getContentInfo()->id;
-        if (isset($this->doomed[$id])) {
-            $this->assignments->deleteByEntries($this->doomed[$id]);
-            unset($this->doomed[$id]);
-        }
+        $this->release($event->getContentInfo()->id);
     }
 
     public function onBeforeTrash(BeforeTrashEvent $event): void
@@ -145,11 +143,7 @@ final class ContentEventsSubscriber implements EventSubscriberInterface
 
     public function onTrash(TrashEvent $event): void
     {
-        $id = $event->getLocation()->getContentInfo()->id;
-        if (isset($this->doomed[$id])) {
-            $this->assignments->deleteByEntries($this->doomed[$id]);
-            unset($this->doomed[$id]);
-        }
+        $this->release($event->getLocation()->getContentInfo()->id);
     }
 
     public function onBeforeCopy(BeforeCopyContentEvent $event): void
@@ -179,6 +173,18 @@ final class ContentEventsSubscriber implements EventSubscriberInterface
         if ($target !== $folder->pathString && !str_starts_with($target, $folder->pathString)) {
             throw new BadStateException('newParentLocation', sprintf('An entry of the taxonomy "%s" can only move inside this taxonomy.', $taxonomy));
         }
+    }
+
+    /** The entries are gone: so are their assignments, and the index of the contents that used them is brought up to date. */
+    private function release(int $contentId): void
+    {
+        if (!isset($this->doomed[$contentId])) {
+            return;
+        }
+        $users = $this->assignments->findContentIds($this->doomed[$contentId]);
+        $this->assignments->deleteByEntries($this->doomed[$contentId]);
+        unset($this->doomed[$contentId]);
+        $this->reindexer->reindexContents($users);
     }
 
     /**

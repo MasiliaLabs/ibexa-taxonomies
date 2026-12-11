@@ -11,6 +11,7 @@ use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyEntryAssignmentServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
+use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
 
 /** @internal */
 final class TaxonomyListCapability extends AbstractCapability
@@ -19,6 +20,7 @@ final class TaxonomyListCapability extends AbstractCapability
         private readonly TaxonomyServiceInterface $taxonomies,
         private readonly TaxonomyEntryAssignmentServiceInterface $assignments,
         private readonly TaxonomyConfigurationInterface $configuration,
+        private readonly TaxonomyAccess $access,
     ) {
     }
 
@@ -63,9 +65,11 @@ final class TaxonomyListCapability extends AbstractCapability
     {
         $taxonomy = (string) ($arguments['taxonomy'] ?? '');
 
-        return $taxonomy !== '' && !$this->configuration->hasTaxonomy($taxonomy)
-            ? sprintf('There is no taxonomy "%s". Taxonomies: %s.', $taxonomy, implode(', ', $this->configuration->getTaxonomies()))
-            : null;
+        if ($taxonomy !== '' && !$this->configuration->hasTaxonomy($taxonomy)) {
+            return sprintf('There is no taxonomy "%s". Taxonomies: %s.', $taxonomy, implode(', ', $this->configuration->getTaxonomies()));
+        }
+
+        return $taxonomy !== '' && !$this->access->canRead($taxonomy) ? sprintf('You may not read the taxonomy "%s".', $taxonomy) : null;
     }
 
     public function execute(array $arguments): CapabilityResult
@@ -74,6 +78,9 @@ final class TaxonomyListCapability extends AbstractCapability
         if ($taxonomy === '') {
             $list = [];
             foreach ($this->configuration->getTaxonomies() as $name) {
+                if (!$this->access->canRead($name)) {
+                    continue;
+                }
                 $list[] = ['taxonomy' => $name, 'label' => $this->configuration->getLabel($name), 'entries' => $this->taxonomies->countAllEntries($name)];
             }
 

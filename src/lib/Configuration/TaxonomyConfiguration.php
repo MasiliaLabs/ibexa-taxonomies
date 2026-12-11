@@ -11,7 +11,7 @@ use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 final class TaxonomyConfiguration implements TaxonomyConfigurationInterface
 {
     /**
-     * @param array<string, array{label?: string, content_type?: string, parent_location_remote_id?: string, field_mappings?: array{identifier?: string, name?: string, description?: string, image?: string}}> $taxonomies the settings of each taxonomy, by name
+     * @param array<string, array{label?: string, register_main_menu?: bool, assigned_content_tab?: bool, content_type?: string, parent_location_remote_id?: string, field_mappings?: array{identifier?: string, name?: string, description?: string, image?: string}}> $taxonomies the settings of each taxonomy, by name
      * @param array<string, list<string>> $siteaccessMap      the taxonomies of a siteaccess or of a siteaccess group
      */
     public function __construct(
@@ -76,6 +76,16 @@ final class TaxonomyConfiguration implements TaxonomyConfigurationInterface
             'description' => $mappings['description'] ?? 'description',
             'image' => $mappings['image'] ?? 'image',
         ];
+    }
+
+    public function isInMainMenu(string $taxonomy): bool
+    {
+        return $this->taxonomies[$taxonomy]['register_main_menu'] ?? true;
+    }
+
+    public function hasAssignedContentTab(string $taxonomy): bool
+    {
+        return $this->taxonomies[$taxonomy]['assigned_content_tab'] ?? true;
     }
 
     public function getTaxonomyOfContentType(string $contentTypeIdentifier): ?string

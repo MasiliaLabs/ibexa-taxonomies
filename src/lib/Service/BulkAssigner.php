@@ -25,6 +25,51 @@ final class BulkAssigner
     }
 
     /**
+     * The same, without naming the field: for each content, the fields of its type that belong to the taxonomy of the entry are tried
+     * in turn, and the first that takes the entry (or, to take it off, that has it) is the one changed.
+     *
+     * @param list<int> $contentIds
+     *
+     * @return array{done: list<int>, skipped: array<int, string>}
+     */
+    public function applyAuto(TaxonomyEntry $entry, array $contentIds, bool $add): array
+    {
+        $done = [];
+        $skipped = [];
+        foreach (array_values(array_unique($contentIds)) as $contentId) {
+            try {
+                $type = $this->contentTypeService->loadContentType($this->contentService->loadContentInfo($contentId)->contentTypeId);
+            } catch (\Throwable $e) {
+                $skipped[$contentId] = $e->getMessage();
+                continue;
+            }
+            $fields = [];
+            foreach ($type->getFieldDefinitions() as $definition) {
+                if ($definition->fieldTypeIdentifier === AssignmentType::IDENTIFIER && ($definition->getFieldSettings()['taxonomy'] ?? null) === $entry->taxonomy) {
+                    $fields[] = $definition->identifier;
+                }
+            }
+            if ($fields === []) {
+                $skipped[$contentId] = sprintf('This content type has no field of the taxonomy "%s".', $entry->taxonomy);
+                continue;
+            }
+
+            $reasons = [];
+            foreach ($fields as $field) {
+                $result = $this->apply($entry, $field, [$contentId], $add);
+                if ($result['done'] !== []) {
+                    $done[] = $contentId;
+                    continue 2;
+                }
+                $reasons[] = $result['skipped'][$contentId] ?? '';
+            }
+            $skipped[$contentId] = implode(' ', array_unique($reasons));
+        }
+
+        return ['done' => $done, 'skipped' => $skipped];
+    }
+
+    /**
      * @param list<int> $contentIds
      *
      * @return array{done: list<int>, skipped: array<int, string>}

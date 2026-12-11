@@ -7,10 +7,12 @@ namespace Masilia\IbexaTaxonomies\Service;
 use Masilia\Contracts\IbexaTaxonomies\Event\AfterCreateEntryEvent;
 use Masilia\Contracts\IbexaTaxonomies\Event\AfterDeleteEntryEvent;
 use Masilia\Contracts\IbexaTaxonomies\Event\AfterMoveEntryEvent;
+use Masilia\Contracts\IbexaTaxonomies\Event\AfterMoveEntryRelativeToSiblingEvent;
 use Masilia\Contracts\IbexaTaxonomies\Event\AfterUpdateEntryEvent;
 use Masilia\Contracts\IbexaTaxonomies\Event\BeforeCreateEntryEvent;
 use Masilia\Contracts\IbexaTaxonomies\Event\BeforeDeleteEntryEvent;
 use Masilia\Contracts\IbexaTaxonomies\Event\BeforeMoveEntryEvent;
+use Masilia\Contracts\IbexaTaxonomies\Event\BeforeMoveEntryRelativeToSiblingEvent;
 use Masilia\Contracts\IbexaTaxonomies\Event\BeforeUpdateEntryEvent;
 use Masilia\Contracts\IbexaTaxonomies\Exception\InvalidTaxonomyEntry;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound;
@@ -60,6 +62,11 @@ final class TaxonomyService implements TaxonomyServiceInterface
         }
     }
 
+    public function loadEntryByContentId(int $contentId): TaxonomyEntry
+    {
+        return $this->loadEntry($contentId);
+    }
+
     public function loadEntryByIdentifier(string $taxonomy, string $identifier): TaxonomyEntry
     {
         return $this->entries->findByIdentifier($taxonomy, $identifier) ?? throw TaxonomyEntryNotFound::withIdentifier($taxonomy, $identifier);
@@ -75,35 +82,40 @@ final class TaxonomyService implements TaxonomyServiceInterface
         return $this->entries->findMany($ids);
     }
 
-    public function loadRoots(string $taxonomy): array
+    public function loadRoots(string $taxonomy, bool $includeHidden = false): array
     {
         $this->assertTaxonomy($taxonomy);
 
-        return $this->entries->roots($taxonomy);
+        return $this->entries->roots($taxonomy, $includeHidden);
     }
 
-    public function loadChildren(TaxonomyEntry $entry): array
+    public function loadChildren(TaxonomyEntry $entry, bool $includeHidden = false, int $offset = 0, ?int $limit = null): array
     {
-        return $this->entries->children($entry);
+        return \array_slice($this->entries->children($entry, $includeHidden), $offset, $limit);
     }
 
-    public function loadDescendants(TaxonomyEntry $entry): array
+    public function countChildren(TaxonomyEntry $entry, bool $includeHidden = false): int
     {
-        return $this->entries->descendants($entry);
+        return \count($this->entries->children($entry, $includeHidden));
     }
 
-    public function loadAllEntries(string $taxonomy, int $offset = 0, ?int $limit = null): array
+    public function loadDescendants(TaxonomyEntry $entry, bool $includeHidden = false): array
     {
-        $this->assertTaxonomy($taxonomy);
-
-        return array_slice($this->entries->all($taxonomy), $offset, $limit);
+        return $this->entries->descendants($entry, $includeHidden);
     }
 
-    public function countAllEntries(string $taxonomy): int
+    public function loadAllEntries(string $taxonomy, int $offset = 0, ?int $limit = null, bool $includeHidden = false): array
     {
         $this->assertTaxonomy($taxonomy);
 
-        return $this->entries->count($taxonomy);
+        return array_slice($this->entries->all($taxonomy, $includeHidden), $offset, $limit);
+    }
+
+    public function countAllEntries(string $taxonomy, bool $includeHidden = false): int
+    {
+        $this->assertTaxonomy($taxonomy);
+
+        return $this->entries->count($taxonomy, $includeHidden);
     }
 
     public function getPath(TaxonomyEntry $entry): array
@@ -192,6 +204,55 @@ final class TaxonomyService implements TaxonomyServiceInterface
 
         $moved = $this->loadEntry($current->id);
         $this->dispatcher->dispatch(new AfterMoveEntryEvent($current, $newParent, $moved));
+
+        return $moved;
+    }
+
+    public function moveEntryRelativeToSibling(TaxonomyEntry $entry, TaxonomyEntry $sibling, string $position): TaxonomyEntry
+    {
+        if ($position !== self::MOVE_POSITION_PREV && $position !== self::MOVE_POSITION_NEXT) {
+            throw new InvalidTaxonomyEntry(sprintf('The position must be "%s" or "%s".', self::MOVE_POSITION_PREV, self::MOVE_POSITION_NEXT));
+        }
+        $this->requireManage($entry->taxonomy);
+        $current = $this->loadEntry($entry->id);
+        $sibling = $this->loadEntry($sibling->id);
+        if ($sibling->taxonomy !== $current->taxonomy) {
+            throw new InvalidTaxonomyEntry('An entry cannot move to another taxonomy.');
+        }
+        if ($sibling->id === $current->id) {
+            throw new InvalidTaxonomyEntry('An entry cannot be put next to itself.');
+        }
+        if (\in_array($current->id, $sibling->path, true)) {
+            throw new InvalidTaxonomyEntry('An entry cannot move into itself or below itself.');
+        }
+        if ($sibling->parentId !== $current->parentId) {
+            $this->assertNamesFree($current->taxonomy, $sibling->parentId, $current->names, $current->id);
+        }
+
+        $this->dispatcher->dispatch(new BeforeMoveEntryRelativeToSiblingEvent($current, $sibling, $position));
+
+        $siblings = $sibling->parentId === null ? $this->entries->roots($sibling->taxonomy, true) : $this->entries->children($this->loadEntry($sibling->parentId), true);
+        $ids = [];
+        foreach ($siblings as $other) {
+            if ($other->id === $current->id) {
+                continue;
+            }
+            if ($other->id === $sibling->id && $position === self::MOVE_POSITION_PREV) {
+                $ids[] = $current->id;
+            }
+            $ids[] = $other->id;
+            if ($other->id === $sibling->id && $position === self::MOVE_POSITION_NEXT) {
+                $ids[] = $current->id;
+            }
+        }
+
+        if ($sibling->parentId !== $current->parentId) {
+            $this->writer->move($current, $sibling->parentId);
+        }
+        $this->writer->order($current->taxonomy, $sibling->parentId, $ids);
+
+        $moved = $this->loadEntry($current->id);
+        $this->dispatcher->dispatch(new AfterMoveEntryRelativeToSiblingEvent($current, $sibling, $position, $moved));
 
         return $moved;
     }
@@ -298,7 +359,7 @@ final class TaxonomyService implements TaxonomyServiceInterface
      */
     private function assertNamesFree(string $taxonomy, ?int $parentId, array $names, ?int $exceptId): void
     {
-        $siblings = $parentId === null ? $this->entries->roots($taxonomy) : $this->entries->children($this->loadEntry($parentId));
+        $siblings = $parentId === null ? $this->entries->roots($taxonomy, true) : $this->entries->children($this->loadEntry($parentId), true);
         foreach ($siblings as $sibling) {
             if ($sibling->id === $exceptId) {
                 continue;

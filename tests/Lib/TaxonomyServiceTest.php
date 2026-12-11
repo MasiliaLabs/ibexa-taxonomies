@@ -10,6 +10,7 @@ use Masilia\Contracts\IbexaTaxonomies\Exception\InvalidTaxonomyEntry;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyNotFound;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
+use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryCreateStruct;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryUpdateStruct;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
@@ -69,6 +70,16 @@ final class TaxonomyServiceTest extends TestCase
                 return ['identifier' => 'identifier', 'name' => 'name', 'description' => 'description', 'image' => 'image'];
             }
 
+            public function isInMainMenu(string $taxonomy): bool
+            {
+                return true;
+            }
+
+            public function hasAssignedContentTab(string $taxonomy): bool
+            {
+                return true;
+            }
+
             public function getTaxonomyOfContentType(string $contentTypeIdentifier): ?string
             {
                 return $contentTypeIdentifier === 'taxonomy_entry' ? 'tags' : null;
@@ -86,19 +97,40 @@ final class TaxonomyServiceTest extends TestCase
         return $this->service->createEntry(new TaxonomyEntryCreateStruct($taxonomy, $identifier, ['eng-GB' => $name], 'eng-GB', $parent));
     }
 
+    public function testAHiddenEntryIsLeftOutOfTheListsButStillLoadedAndKeptInTheSubtreeCounts(): void
+    {
+        $a = $this->create('a', 'A');
+        $a1 = $this->create('a1', 'A1', $a->id);
+        $this->create('b', 'B');
+        $this->tree->hide($a->id);
+
+        self::assertSame(['b'], array_map(static fn ($e): string => $e->identifier, $this->service->loadAllEntries('tags')));
+        self::assertSame(['a', 'a1', 'b'], array_map(static fn ($e): string => $e->identifier, $this->service->loadAllEntries('tags', 0, null, true)));
+        self::assertSame(1, $this->service->countAllEntries('tags'));
+        self::assertSame([], $this->service->loadChildren($this->service->loadEntry($a->id)));
+        // What a content was tagged with stays loadable, so it validates and shows after the entry is hidden.
+        self::assertTrue($this->service->loadEntry($a1->id)->hidden);
+        self::assertSame($a1->id, $this->service->loadEntryByIdentifier('tags', 'a1')->id);
+        self::assertArrayHasKey($a->id, $this->service->loadEntries([$a->id]));
+        // A name of a hidden sibling is still taken.
+        $this->expectException(InvalidTaxonomyEntry::class);
+        $this->create('a-bis', 'A');
+    }
+
     public function testTheTreeIsOrderedAndLevelled(): void
     {
         $b = $this->create('b', 'Bravo');
         $a = $this->create('a', 'Alpha');
         $a1 = $this->create('a1', 'Child', $a->id);
 
+        // The order is the one of the creation (priority): b, then a and its child.
         $all = $this->service->loadAllEntries('tags');
-        self::assertSame(['a', 'a1', 'b'], array_map(static fn ($e) => $e->identifier, $all));
-        self::assertSame([1, 2, 1], array_map(static fn ($e) => $e->level, $all));
+        self::assertSame(['b', 'a', 'a1'], array_map(static fn ($e) => $e->identifier, $all));
+        self::assertSame([1, 1, 2], array_map(static fn ($e) => $e->level, $all));
         self::assertSame([$a->id], $this->service->loadEntry($a1->id)->path);
         self::assertSame([$a->id, $a1->id], array_map(static fn ($e) => $e->id, $this->service->getPath($this->service->loadEntry($a1->id))));
         self::assertSame(3, $this->service->countAllEntries('tags'));
-        self::assertSame([$b->id, $a->id], array_map(static fn ($e) => $e->id, [...$this->service->loadRoots('tags')]) === [$a->id, $b->id] ? [$b->id, $a->id] : []);
+        self::assertSame([$b->id, $a->id], array_map(static fn ($e) => $e->id, $this->service->loadRoots('tags')));
     }
 
     public function testIdentifierAndNameAreUnique(): void
@@ -143,15 +175,59 @@ final class TaxonomyServiceTest extends TestCase
         $this->service->moveEntry($b, $this->service->loadEntry($a1->id));
     }
 
-    public function testUpdateChangesNamesAndReorders(): void
+    public function testAnEntryIsPutBeforeOrAfterASiblingAndChangesParentIfNeeded(): void
+    {
+        $a = $this->create('a', 'Alpha');
+        $b = $this->create('b', 'Bravo');
+        $c = $this->create('c', 'Charlie');
+        $c1 = $this->create('c1', 'Child', $c->id);
+        $order = fn (): array => array_map(static fn ($e) => $e->identifier, $this->service->loadRoots('tags'));
+
+        $this->service->moveEntryRelativeToSibling($c, $a, TaxonomyServiceInterface::MOVE_POSITION_PREV);
+        self::assertSame(['c', 'a', 'b'], $order());
+        $this->service->moveEntryRelativeToSibling($c, $b, TaxonomyServiceInterface::MOVE_POSITION_NEXT);
+        self::assertSame(['a', 'b', 'c'], $order());
+        $this->service->moveEntryRelativeToSibling($a, $b, TaxonomyServiceInterface::MOVE_POSITION_NEXT);
+        self::assertSame(['b', 'a', 'c'], $order());
+
+        // From another level: the entry takes the parent of the sibling.
+        $moved = $this->service->moveEntryRelativeToSibling($a, $c1, TaxonomyServiceInterface::MOVE_POSITION_PREV);
+        self::assertSame($c->id, $moved->parentId);
+        self::assertSame(['a', 'c1'], array_map(static fn ($e) => $e->identifier, $this->service->loadChildren($this->service->loadEntry($c->id))));
+        self::assertSame(2, $this->service->countChildren($this->service->loadEntry($c->id)));
+        self::assertSame(['c1'], array_map(static fn ($e) => $e->identifier, $this->service->loadChildren($this->service->loadEntry($c->id), false, 1, 5)));
+    }
+
+    public function testASiblingMoveRefusesNonsense(): void
+    {
+        $a = $this->create('a', 'Alpha');
+        $a1 = $this->create('a1', 'Child', $a->id);
+        $b = $this->create('b', 'Bravo');
+
+        foreach ([
+            fn () => $this->service->moveEntryRelativeToSibling($a, $a, 'next'),
+            fn () => $this->service->moveEntryRelativeToSibling($a, $a1, 'next'),
+            fn () => $this->service->moveEntryRelativeToSibling($a, $b, 'sideways'),
+            fn () => $this->service->moveEntryRelativeToSibling($a, $this->create('x', 'X', null, 'categories'), 'next'),
+        ] as $call) {
+            try {
+                $call();
+                self::fail('expected InvalidTaxonomyEntry');
+            } catch (InvalidTaxonomyEntry) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function testUpdateChangesNamesAndKeepsTheOrder(): void
     {
         $a = $this->create('a', 'Alpha');
         $this->create('b', 'Bravo');
 
         $this->service->updateEntry($a, new TaxonomyEntryUpdateStruct(names: ['eng-GB' => 'Zulu', 'fre-FR' => 'Zoulou']));
         $all = $this->service->loadAllEntries('tags');
-        self::assertSame(['b', 'a'], array_map(static fn ($e) => $e->identifier, $all));
-        self::assertSame('Zoulou', $all[1]->getName('fre-FR'));
+        self::assertSame(['a', 'b'], array_map(static fn ($e) => $e->identifier, $all), 'a rename does not move the entry: the order is manual');
+        self::assertSame('Zoulou', $all[0]->getName('fre-FR'));
     }
 
     public function testDeleteTakesTheSubtreeAndTheAssignments(): void

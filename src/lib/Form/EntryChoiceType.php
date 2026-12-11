@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Masilia\IbexaTaxonomies\Form;
 
+use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\MVC\Symfony\Security\Authorization\Attribute;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
@@ -17,9 +18,11 @@ use Symfony\Component\Form\FormView;
 use Symfony\Component\OptionsResolver\Options;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * The choice of the entries of a taxonomy in the content form: the tree, flattened, each level indented.
+ * The choice of the entries of a taxonomy in the content form: the tree, flattened, each level indented. Hidden entries are listed too,
+ * marked, so that a content tagged with one keeps it when the form is saved (a missing option would drop it silently).
  *
  * @internal
  */
@@ -28,6 +31,8 @@ final class EntryChoiceType extends AbstractType
     public function __construct(
         private readonly TaxonomyServiceInterface $taxonomies,
         private readonly AuthorizationCheckerInterface $authorization,
+        private readonly TranslatorInterface $translator,
+        private readonly ConfigResolverInterface $configResolver,
     ) {
     }
 
@@ -49,6 +54,9 @@ final class EntryChoiceType extends AbstractType
         // The branch the field is limited to: the entry and what is below it (0 = the whole taxonomy).
         $resolver->setDefault('rootEntryId', 0);
         $resolver->setAllowedTypes('rootEntryId', 'int');
+        // The most entries the field takes (0: no limit): the picker of the edit form stops there.
+        $resolver->setDefault('maxEntries', 0);
+        $resolver->setAllowedTypes('maxEntries', 'int');
         // Whether the "Add an entry" action may show (not on the parent field of an entry).
         $resolver->setDefault('allowCreate', true);
         $resolver->setAllowedTypes('allowCreate', 'bool');
@@ -57,12 +65,13 @@ final class EntryChoiceType extends AbstractType
         $resolver->setAllowedTypes('excluded', 'array');
         // Who may not assign (masilia_taxonomy/assign) sees the entries of the content but cannot change them.
         $resolver->setDefault('disabled', fn (Options $options): bool => !$this->authorization->isGranted(new Attribute('masilia_taxonomy', 'assign')));
-        $resolver->setDefault('entries', fn (Options $options): array => $options['taxonomy'] === '' ? [] : array_values(array_filter($this->taxonomies->loadAllEntries($options['taxonomy']), static fn (TaxonomyEntry $entry): bool => $entry->isWithin($options['rootEntryId']) && !\in_array($entry->id, $options['excluded'], true))));
+        $resolver->setDefault('entries', fn (Options $options): array => $options['taxonomy'] === '' ? [] : array_values(array_filter($this->taxonomies->loadAllEntries($options['taxonomy'], 0, null, true), static fn (TaxonomyEntry $entry): bool => $entry->isWithin($options['rootEntryId']) && !\in_array($entry->id, $options['excluded'], true))));
         $resolver->setDefault('choices', static fn (Options $options): array => array_map(static fn (TaxonomyEntry $entry): int => $entry->id, $options['entries']));
-        $resolver->setDefault('choice_label', static function (Options $options): \Closure {
+        $resolver->setDefault('choice_label', function (Options $options): \Closure {
             $labels = [];
+            $hidden = $this->translator->trans('edit_form.hidden', [], 'masilia_ibexa_taxonomies');
             foreach ($options['entries'] as $entry) {
-                $labels[$entry->id] = str_repeat('— ', max(0, $entry->level - 1)).$entry->getName($options['languageCode']);
+                $labels[$entry->id] = str_repeat('— ', max(0, $entry->level - 1)).$entry->getName($options['languageCode']).($entry->hidden ? ' ('.$hidden.')' : '');
             }
 
             return static fn (int $id): string => $labels[$id] ?? (string) $id;
@@ -75,7 +84,11 @@ final class EntryChoiceType extends AbstractType
         // whether this user may (masilia_taxonomy/manage).
         $view->vars['taxonomy'] = $options['taxonomy'];
         $view->vars['root_entry_id'] = $options['rootEntryId'];
+        $view->vars['max_entries'] = $options['maxEntries'];
         $view->vars['language_code'] = $options['languageCode'];
+        // The "Suggest" button: the entries are indexed with vectors (masilia_taxonomy.search.index_embeddings), and the user may assign.
+        $view->vars['can_suggest'] = $options['taxonomy'] !== '' && $this->configResolver->getParameter('masilia_taxonomy.search.index_embeddings') === true && $this->authorization->isGranted(new Attribute('masilia_taxonomy', 'assign'));
+        $view->vars['suggest_field_types'] = array_values((array) $this->configResolver->getParameter('masilia_taxonomy.suggestions.field_types'));
         $view->vars['can_create'] = (bool) $options['allowCreate'] && $options['taxonomy'] !== '' && $this->authorization->isGranted(new Attribute('masilia_taxonomy', 'manage'));
     }
 

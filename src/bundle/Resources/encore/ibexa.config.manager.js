@@ -1,10 +1,26 @@
 const path = require('path');
 
 module.exports = (ibexaConfig, ibexaConfigManager) => {
-    // The "Add an entry" button under a taxonomy field of the content edit form.
+    // The taxonomy field of the content edit form (chips, "Select" with the tree, "Add an entry") and the identifier of an entry form.
     ibexaConfigManager.add({
         ibexaConfig,
         entryName: 'ibexa-admin-ui-content-edit-parts-js',
-        newItems: [path.resolve(__dirname, '../public/admin/js/taxonomy-create.js')],
+        newItems: [
+            path.resolve(__dirname, '../public/admin/field/index.tsx'),
+            path.resolve(__dirname, '../public/admin/js/taxonomy-identifier.js'),
+        ],
+    });
+
+    ibexaConfigManager.add({
+        ibexaConfig,
+        entryName: 'ibexa-admin-ui-content-edit-parts-css',
+        newItems: [path.resolve(__dirname, '../public/admin/tree/tree.scss')],
+    });
+
+    // The Content tab of an entry: assign and unassign contents (location view).
+    ibexaConfigManager.add({
+        ibexaConfig,
+        entryName: 'ibexa-admin-ui-location-view-js',
+        newItems: [path.resolve(__dirname, '../public/admin/js/taxonomy-usage.js')],
     });
 };

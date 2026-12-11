@@ -17,8 +17,8 @@ use Symfony\Contracts\Cache\TagAwareCacheInterface;
 
 /**
  * Reads the entries from the repository (the database, never the search index: the index lags behind a write). The tree of a
- * taxonomy is read once, in all the languages, from the folder of the taxonomy down, and kept in the cache with the tag of the
- * taxonomy; whoever changes an entry content or its location purges it.
+ * taxonomy is read once, in all the languages, from the folder of the taxonomy down (hidden entries too: they carry `hidden`), and kept in
+ * the cache with the tag of the taxonomy; whoever changes an entry content or its location purges it.
  *
  * @internal
  */
@@ -52,7 +52,7 @@ final class LocationEntryReader implements EntryReader
     public function find(int $id): ?TaxonomyEntry
     {
         foreach ($this->configuration->getTaxonomies() as $taxonomy) {
-            $this->all($taxonomy);
+            $this->tree($taxonomy);
             if (isset($this->byId[$taxonomy][$id])) {
                 return $this->byId[$taxonomy][$id];
             }
@@ -76,7 +76,7 @@ final class LocationEntryReader implements EntryReader
 
     public function findByIdentifier(string $taxonomy, string $identifier): ?TaxonomyEntry
     {
-        foreach ($this->all($taxonomy) as $entry) {
+        foreach ($this->tree($taxonomy) as $entry) {
             if ($entry->identifier === $identifier) {
                 return $entry;
             }
@@ -88,7 +88,7 @@ final class LocationEntryReader implements EntryReader
     public function findByRemoteId(string $remoteId): ?TaxonomyEntry
     {
         foreach ($this->configuration->getTaxonomies() as $taxonomy) {
-            foreach ($this->all($taxonomy) as $entry) {
+            foreach ($this->tree($taxonomy) as $entry) {
                 if ($entry->remoteId === $remoteId) {
                     return $entry;
                 }
@@ -98,12 +98,20 @@ final class LocationEntryReader implements EntryReader
         return null;
     }
 
-    public function all(string $taxonomy): array
+    public function all(string $taxonomy, bool $withHidden = false): array
+    {
+        $tree = $this->tree($taxonomy);
+
+        return $withHidden ? $tree : array_values(array_filter($tree, static fn (TaxonomyEntry $entry): bool => !$entry->hidden));
+    }
+
+    /** @return list<TaxonomyEntry> the whole tree, hidden entries included */
+    private function tree(string $taxonomy): array
     {
         if (!isset($this->trees[$taxonomy])) {
             $this->trees[$taxonomy] = $this->cache === null
                 ? $this->read($taxonomy)
-                : $this->cache->get(self::tagOf($taxonomy), function (ItemInterface $item) use ($taxonomy): array {
+                : $this->cache->get(self::tagOf($taxonomy).'.v2', function (ItemInterface $item) use ($taxonomy): array {
                     $item->tag([self::tagOf($taxonomy)]);
 
                     return $this->read($taxonomy);
@@ -117,29 +125,29 @@ final class LocationEntryReader implements EntryReader
         return $this->trees[$taxonomy];
     }
 
-    public function count(string $taxonomy): int
+    public function count(string $taxonomy, bool $withHidden = false): int
     {
-        return \count($this->all($taxonomy));
+        return \count($this->all($taxonomy, $withHidden));
     }
 
-    public function roots(string $taxonomy): array
+    public function roots(string $taxonomy, bool $withHidden = false): array
     {
-        return array_values(array_filter($this->all($taxonomy), static fn (TaxonomyEntry $entry): bool => $entry->parentId === null));
+        return array_values(array_filter($this->all($taxonomy, $withHidden), static fn (TaxonomyEntry $entry): bool => $entry->parentId === null));
     }
 
-    public function children(TaxonomyEntry $entry): array
+    public function children(TaxonomyEntry $entry, bool $withHidden = false): array
     {
-        return array_values(array_filter($this->all($entry->taxonomy), static fn (TaxonomyEntry $other): bool => $other->parentId === $entry->id));
+        return array_values(array_filter($this->all($entry->taxonomy, $withHidden), static fn (TaxonomyEntry $other): bool => $other->parentId === $entry->id));
     }
 
-    public function descendants(TaxonomyEntry $entry): array
+    public function descendants(TaxonomyEntry $entry, bool $withHidden = false): array
     {
-        return array_values(array_filter($this->all($entry->taxonomy), static fn (TaxonomyEntry $other): bool => \in_array($entry->id, $other->path, true)));
+        return array_values(array_filter($this->all($entry->taxonomy, $withHidden), static fn (TaxonomyEntry $other): bool => \in_array($entry->id, $other->path, true)));
     }
 
     public function subtreeIds(TaxonomyEntry $entry): array
     {
-        return [$entry->id, ...array_map(static fn (TaxonomyEntry $other): int => $other->id, $this->descendants($entry))];
+        return [$entry->id, ...array_map(static fn (TaxonomyEntry $other): int => $other->id, $this->descendants($entry, true))];
     }
 
     public function purge(string $taxonomy): void
@@ -178,7 +186,7 @@ final class LocationEntryReader implements EntryReader
 
             $infos = [];
             foreach ($page as $location) {
-                if (!$location->invisible && $location->getContentInfo()->contentTypeId === $typeId) {
+                if ($location->getContentInfo()->contentTypeId === $typeId) {
                     $infos[$location->contentId] = $location->getContentInfo();
                 }
             }
@@ -189,7 +197,7 @@ final class LocationEntryReader implements EntryReader
                 if ($content === null) {
                     continue;
                 }
-                $entry = $this->factory->create($content, $taxonomy, $path);
+                $entry = $this->factory->create($content, $taxonomy, $path, $location->invisible);
                 if ($entry === null) {
                     continue;
                 }

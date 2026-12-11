@@ -1,0 +1,29 @@
+{% extends '@ibexadesign/content/location_view.html.twig' %}
+
+{# The folder of a taxonomy and its entries: the tree of the taxonomy takes the place of the content tree, on the left of the native view. #}
+{% set masilia_tree = masilia_taxonomy_tree(location|default(null), content|default(null)) %}
+
+{% block content_tree %}
+    {% if masilia_tree is null %}
+        {{ parent() }}
+    {% else %}
+        {# Not the class of the native tree: its script would look for the root it mounts the content tree in. #}
+        <div class="masilia-taxonomy-tree-container">
+            <div class="masilia-taxonomy-tree-container__root js-masilia-taxonomy-tree" data-config="{{ masilia_tree|json_encode|e('html_attr') }}"></div>
+        </div>
+    {% endif %}
+{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    {% if masilia_tree is not null %}
+        {{ encore_entry_link_tags('ibexa-admin-ui-masilia-taxonomies-tree-css', null, 'ibexa') }}
+    {% endif %}
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    {% if masilia_tree is not null %}
+        {{ encore_entry_script_tags('ibexa-admin-ui-masilia-taxonomies-tree-js', null, 'ibexa') }}
+    {% endif %}
+{% endblock %}

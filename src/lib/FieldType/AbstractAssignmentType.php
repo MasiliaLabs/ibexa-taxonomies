@@ -7,9 +7,11 @@ namespace Masilia\IbexaTaxonomies\FieldType;
 use Ibexa\Contracts\Core\FieldType\Value as SPIValue;
 use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
+use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\FieldType\FieldType;
 use Ibexa\Core\FieldType\ValidationError;
 use Ibexa\Core\FieldType\Value as BaseValue;
+use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
@@ -64,6 +66,9 @@ abstract class AbstractAssignmentType extends FieldType
         } elseif (is_scalar($inputValue)) {
             $inputValue = [$inputValue];
         }
+        if (\is_array($inputValue) && isset($inputValue['identifiers'])) {
+            return $this->fromHash($inputValue);
+        }
         if (\is_array($inputValue)) {
             $ids = [];
             foreach ($inputValue as $item) {
@@ -94,7 +99,36 @@ abstract class AbstractAssignmentType extends FieldType
             return new Value();
         }
 
+        // By identifier, the way a migration names an entry (the ids differ from one environment to the next): {taxonomy: tags, identifiers: [a, b]}.
+        if (isset($hash['identifiers'])) {
+            return new Value($this->idsOfIdentifiers($hash));
+        }
+
         return new Value($hash['entryIds'] ?? $hash);
+    }
+
+    /**
+     * @param array<mixed> $hash
+     *
+     * @return list<int>
+     */
+    private function idsOfIdentifiers(array $hash): array
+    {
+        $taxonomy = $hash['taxonomy'] ?? null;
+        if (!\is_string($taxonomy) || $taxonomy === '') {
+            throw new InvalidArgumentException('$hash', 'The entries are named by identifier: the hash needs the "taxonomy" they belong to.');
+        }
+
+        $ids = [];
+        foreach ((array) $hash['identifiers'] as $identifier) {
+            try {
+                $ids[] = $this->taxonomies->loadEntryByIdentifier($taxonomy, (string) $identifier)->id;
+            } catch (TaxonomyEntryNotFound) {
+                throw new InvalidArgumentException('$hash', sprintf('The taxonomy "%s" has no entry with the identifier "%s".', $taxonomy, (string) $identifier));
+            }
+        }
+
+        return $ids;
     }
 
     /** @return list<int> */

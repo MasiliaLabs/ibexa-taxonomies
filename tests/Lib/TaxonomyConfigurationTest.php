@@ -31,6 +31,19 @@ final class TaxonomyConfigurationTest extends TestCase
         self::assertSame(['identifier' => 'identifier', 'name' => 'name', 'description' => 'description', 'image' => 'image'], $configuration->getFieldMapping('topics'));
     }
 
+    public function testTheMenuItemAndTheContentTabCanBeSwitchedOffPerTaxonomy(): void
+    {
+        $configuration = $this->configuration(['taxonomies' => [
+            'tags' => 'Tags',
+            'categories' => ['label' => 'Categories', 'register_main_menu' => false, 'assigned_content_tab' => false],
+        ]]);
+
+        self::assertTrue($configuration->isInMainMenu('tags'));
+        self::assertTrue($configuration->hasAssignedContentTab('tags'));
+        self::assertFalse($configuration->isInMainMenu('categories'));
+        self::assertFalse($configuration->hasAssignedContentTab('categories'));
+    }
+
     public function testAFullShapeOverridesTheDefaults(): void
     {
         $configuration = $this->configuration(['taxonomies' => [

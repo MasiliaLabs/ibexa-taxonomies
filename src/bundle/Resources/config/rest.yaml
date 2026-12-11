@@ -35,3 +35,23 @@ services:
         parent: Ibexa\Rest\Server\Common\Parser
         tags:
             - { name: ibexa.rest.input.parser, mediaType: application/vnd.masilia.api.TaxonomyEntryMove }
+
+    Masilia\IbexaTaxonomies\Rest\Visitor\TaxonomyEntryBulkResultVisitor:
+        parent: Ibexa\Contracts\Rest\Output\ValueObjectVisitor
+        tags:
+            - { name: ibexa.rest.output.value_object.visitor, type: Masilia\IbexaTaxonomies\Rest\Values\TaxonomyEntryBulkResult }
+
+    Masilia\IbexaTaxonomies\Rest\Parser\TaxonomyEntryUpdateParser:
+        parent: Ibexa\Rest\Server\Common\Parser
+        tags:
+            - { name: ibexa.rest.input.parser, mediaType: application/vnd.masilia.api.TaxonomyEntryUpdate }
+
+    Masilia\IbexaTaxonomies\Rest\Parser\TaxonomyEntryBulkMoveParser:
+        parent: Ibexa\Rest\Server\Common\Parser
+        tags:
+            - { name: ibexa.rest.input.parser, mediaType: application/vnd.masilia.api.TaxonomyEntryBulkMove }
+
+    Masilia\IbexaTaxonomies\Rest\Parser\TaxonomyEntryContentsParser:
+        parent: Ibexa\Rest\Server\Common\Parser
+        tags:
+            - { name: ibexa.rest.input.parser, mediaType: application/vnd.masilia.api.TaxonomyEntryContents }

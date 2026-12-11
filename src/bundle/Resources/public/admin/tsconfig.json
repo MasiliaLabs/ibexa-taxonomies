@@ -1,0 +1,21 @@
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "lib": ["ES2023", "DOM", "DOM.Iterable"],
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "jsx": "react",
+        "strict": true,
+        "noEmit": true,
+        "skipLibCheck": true,
+        "isolatedModules": true,
+        "types": [],
+        "baseUrl": ".",
+        "paths": {
+            "@masilia-admin-kit": ["../../../../../vendor/masilia/ibexa-admin-kit/src/bundle/Resources/public/admin/index.ts"],
+            "@masilia-admin-kit/*": ["../../../../../vendor/masilia/ibexa-admin-kit/src/bundle/Resources/public/admin/*"]
+        }
+    },
+    "include": ["**/*.ts", "**/*.tsx", "../../../../../vendor/masilia/ibexa-admin-kit/src/bundle/Resources/public/admin/types/*.d.ts"],
+    "exclude": ["**/*.test.ts", "test-hooks", "node_modules"]
+}

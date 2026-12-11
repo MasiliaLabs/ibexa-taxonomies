@@ -2,17 +2,20 @@
 
 Taxonomies (tags, categories) for Ibexa OSS 5. **An entry is a content item**: one content type per taxonomy (`taxonomy_entry_<name>`, a container), and the hierarchy is the **location tree** under one folder per taxonomy. There is no table of entries: the content tree is the single source of truth, so the content browser, the permissions, the languages and the versions of Ibexa work on entries as on any content. A field type gives the entries to other contents.
 
-- **Entries**: fields `name` (translatable), `identifier` (unique per taxonomy, lower case `[a-z0-9_-]`), optional `description` and `image`. The id of an entry is its content id. A child is a content created under the location of its parent; moving is a native `moveSubtree`; the order of siblings is the one of the folder (name by default).
-- **Field type**: `masilia_taxonomy_entry_assignment`. The setting `taxonomy` says which taxonomy the field takes, `maxEntries` how many entries at most (0 is unlimited, 1 a single choice, e.g. a category). Assignments are stored per version in `masilia_taxonomy_assignments` (they carry the usage counts and the indexed values of the search criteria).
-- **Search**: criteria `TaxonomyEntryId` and `TaxonomySubtree` (an entry and what is below it), on the legacy engine and on Solr; the aggregation `TaxonomyEntryTermAggregation`.
-- **Admin**: no page of its own: a menu entry per taxonomy opens the **folder of the taxonomy in the standard Ibexa location view**, whose content tree (rooted on that folder) is the tree of the entries: expand, create, edit (a language at a time), move (the *Move* button), hide, send to the trash, all native (the Ibexa tree has no drag and drop). A *Used by* tab on an entry lists the contents that use it, and a *Taxonomies* tab on any other content shows the entries it has.
+- **Entries**: fields `name` (translatable), `identifier` (unique per taxonomy, lower case `[a-z0-9_-]`), optional `description` and `image`. The id of an entry is its content id. A child is a content created under the location of its parent; moving is a native `moveSubtree`. **Siblings are in a manual order** (the location priority; a new entry goes last); `masilia:taxonomies:reorder` sets it once on existing entries, the service has `moveEntryRelativeToSibling`.
+- **Field type**: `masilia_taxonomy_entry_assignment`. The setting `taxonomy` says which taxonomy the field takes, `maxEntries` how many entries at most (0 is unlimited, 1 a single choice, e.g. a category), `rootEntryId` limits it to a branch. Assignments are stored per version in `masilia_taxonomy_assignments` (they carry the usage counts and the indexed values of the search criteria). In a **migration** a field value can name entries by identifier: `{taxonomy: tags, identifiers: [solar, hydrogen]}`.
+- **Search**: criteria `TaxonomyEntryId`, `TaxonomySubtree` (an entry and what is below it) and `TaxonomyNoEntries` (contents of a taxonomy field without entry), on the legacy engine and on Solr; the aggregation `TaxonomyEntryTermAggregation` is **Solr only** (the legacy engine has no aggregation API).
+- **Admin tree**: on the folder of a taxonomy and on every entry, the left column of the standard location view is the **taxonomy tree** (React) instead of the content tree: lazy levels, the current entry opened, a search box (names in every language), a language switch, drag and drop into an entry or between siblings (keyboard too), multi-select with bulk *Move* and *Delete* (not over `delete_subtree_size_limit`), *Add an entry* and a context menu per node, hidden entries greyed, width kept in a cookie. The right side is the native view and tabs; a menu entry per taxonomy opens the folder (`register_main_menu: false` hides it).
+- **Content tab** (*Content*, `assigned_content_tab: false` hides it): the contents that use the entry, paginated (`masilia_taxonomy.admin_ui.contents_limit`), with **Assign** (a multi-select Universal Discovery) and **Unassign** (with a confirmation). Entry views have no *Locations*, *Relations* or *Versions* tab; the identifier of a new entry is filled from its name.
+- **Field widget**: in the content form the field is a list of chips, a button that opens the tree of the taxonomy (search, branch limit, a single choice when `maxEntries` is 1) and, for who may manage it, *Add an entry*. With the embeddings below a **Suggest** button proposes the entries nearest in meaning to what is written in the form (add, turn down, other suggestions).
+- **Suggestions** (optional): the entries are indexed in Solr with the vector of their names and descriptions; a text is compared with them. Needs **Solr 9.8+** (dense vectors), an embedding model, and the settings in *Embeddings* below. The assistant has `taxonomy.suggest`.
 - **Permissions**: module `masilia_taxonomy`, functions `read`, `manage`, `assign`, with the limitation *Taxonomy* (which taxonomies the policy reaches).
-- **REST**: `/api/ibexa/v2/taxonomy/{taxonomy}/entries` (list, load by id or identifier, create, move, delete), media types `application/vnd.masilia.api.TaxonomyEntry*`.
-- **GraphQL**: the type `MasiliaTaxonomyEntry` (`id`, `identifier`, `level`, `name`, `description`, `names`, `children`, `parent`, `_content`) and the taxonomy fields of the content types. There is no root query (`taxonomyEntry`, `taxonomyEntries`): Ibexa OSS has no hook for a bundle to add root fields. Read entries through the field of a content, or through REST.
+- **REST** (`/api/ibexa/v2/taxonomy/...`, media types `application/vnd.masilia.api.TaxonomyEntry*`): list (paged) and load entries of a taxonomy, by id, by identifier or by content id, children, create, **update** (`PATCH`), move, **bulk move and bulk delete**, and the assignments: the entries of a content, **assign to** / **unassign from** contents. Reads and writes apply the Taxonomy limitation.
+- **GraphQL**: root fields on the `Domain` query, one per taxonomy (`tags { name label count entry(identifier: "solar") { id name children _content } entries(roots: true, limit: 50) { ... } }`), the type `MasiliaTaxonomyEntry` and the taxonomy fields of the content types. Hidden entries only for who may manage the taxonomy.
 - **Twig**: `masilia_taxonomy_entries(content, field, lang)`, `masilia_taxonomy_entry(taxonomy, identifier)`, `masilia_taxonomy_path(entry)`.
 - **Migrations** (Kaliop): the step `taxonomy_entry` (create, update, delete).
-- **Commands**: `masilia:taxonomies:check [--fix]` (entry contents outside their folder, duplicate identifiers, assignments pointing to missing entries; `--fix` removes the dangling assignments), `masilia:taxonomies:import-from-content` and `masilia:taxonomies:convert-field` (move from tag / category contents and relation lists; both take `--dry-run`).
-- **Assistant** (when `masilia/ibexa-ai` is installed): `taxonomy.list`, `find`, `create_entry`, `move_entry`, `assign`, `assign_many`, `delete_entry`.
+- **Commands**: `masilia:taxonomies:install <name> [--label] [--dry-run]` (creates what a taxonomy needs, see *Set up the content*), `masilia:taxonomies:reorder [--taxonomy] [--by-name] [--dry-run]`, `masilia:taxonomies:check [--fix]` (entry contents outside their folder, duplicate identifiers, assignments pointing to missing entries; `--fix` removes the dangling assignments), `masilia:taxonomies:import-from-content` and `masilia:taxonomies:convert-field` (move from tag / category contents and relation lists; both take `--dry-run`).
+- **Assistant** (when `masilia/ibexa-ai` is installed): `taxonomy.list`, `find`, `create_entry`, `move_entry`, `assign`, `assign_many`, `delete_entry`, `suggest`.
 
 ## Install
 
@@ -24,14 +27,15 @@ php bin/console ibexa:encore:compile
 
 Enable `Masilia\Bundle\IbexaTaxonomies\MasiliaIbexaTaxonomiesBundle`, import `@MasiliaIbexaTaxonomiesBundle/Resources/config/routes.yaml` (and `rest_routes.yaml` with the prefix `%ibexa.rest.path_prefix%`).
 
-## Set up the content (Kaliop recipe)
+## Set up the content
 
-The tree of the admin is rooted on the folders of the taxonomies by a config resolver of the package (`TaxonomyTreeRoots` adds their locations to `content_tree_module.contextual_tree_root_location_ids`; nothing to configure). The package does not create content types or folders; a project does it once with migrations (the host of this repository has them in `ibexa/migrations/taxonomies/`):
+For a new taxonomy, run (it only creates what is missing, so it can be run again):
 
-1. a content type group, a section `taxonomies`, a folder per taxonomy under location 1 with the remote id `taxonomy_<name>_folder`, and a role that lets the visitors read the section (`300`);
-2. one content type per taxonomy, `taxonomy_entry_<name>`, with `is_container: true` and the fields `name`, `identifier`, and optionally `description`, `image` (`301`; `302` sets the container flag on types that exist already, `303` removes a former `parent` field).
+```bash
+php bin/console masilia:taxonomies:install topics --label=Topics     # --dry-run says what it would do
+```
 
-Run them with `php bin/console kaliop:migration:migrate --path=migrations/taxonomies`.
+It creates the content type group `Taxonomy`, the section `taxonomies`, the content type `taxonomy_entry_topics` (a container: `name`, `identifier`, `description`, `image`; children sorted by priority), the folder with the remote id `taxonomy_topics_folder` under location 1, and the role *Taxonomies public read* (read on the section, given to Anonymous), then prints the lines to add to the configuration. To keep the setup in migrations instead, a project can do the same with Kaliop (the host of this repository has them in `ibexa/migrations/taxonomies/`, `300` to `303`): the folder, the section and the role, then one content type per taxonomy with `is_container: true`; run them with `php bin/console kaliop:migration:migrate --path=migrations/taxonomies`.
 
 ## Configure
 
@@ -46,11 +50,34 @@ masilia_ibexa_taxonomies:
         mattcch_group: [tags]
 ```
 
+Per taxonomy, besides the label: `register_main_menu` (the admin menu item, default true) and `assigned_content_tab` (default true). Siteaccess-aware settings (`ibexa.site_access.config.<scope>.masilia_taxonomy.*`): `admin_ui.contents_limit` (page size of the *Content* tab, 100), `admin_ui.delete_subtree_size_limit` (an entry with this many entries in its subtree or more is not deleted from the tree or the REST API, 100), `search.index_embeddings` (false), `suggestions.limit` (3) and `suggestions.field_types` (`ibexa_string`, `ibexa_text`, `ibexa_richtext`: the fields whose text is compared).
+
 `field_mappings` names the fields of the content type that carry `identifier`, `name` and, optionally, `description` and `image` (defaults: the fields of those names).
+
+## Embeddings (suggestions)
+
+Optional. Needs Solr 9.8 or later with the dense vector fields of `ibexa/solr` (regenerate the core configuration with `vendor/ibexa/solr/bin/generate-solr-config.sh` for Solr 9, and reindex) and an embedding provider, for example the one of `masilia/ibexa-ai` (`embedding_provider: masilia_ai`, configured by `masilia_ibexa_ai.embeddings`: provider openai, gemini, mistral or ollama, model, dimensions; the key is the one of the provider saved in the admin):
+
+```yaml
+ibexa:
+    system:
+        default:
+            embedding_models:
+                masilia:
+                    name: text-embedding-3-small
+                    dimensions: 1536
+                    field_suffix: '1536_dv'        # the Solr dynamic field "*_1536_dv" (the suffix carries "_dv")
+                    embedding_provider: masilia_ai
+            default_embedding_model: masilia
+parameters:
+    ibexa.site_access.config.default.masilia_taxonomy.search.index_embeddings: true
+```
+
+Then run `php bin/console ibexa:reindex`: each entry gets the vector of its names and descriptions (kept in `cache.app` by the hash of the text, so a reindex calls the provider only for new text; a failing call is logged and leaves that entry without a vector). The suggestions come from `POST /api/masilia/taxonomies/tree/<taxonomy>/suggest` (used by the *Suggest* button) and from the assistant capability `taxonomy.suggest`. The query is a `EmbeddingQuery` with the value `Masilia\Contracts\IbexaTaxonomies\Search\EntryEmbedding` and the sort clause `EntrySimilarity` (Ibexa OSS has no concrete embedding query of its own).
 
 ## Who may create entries
 
-A user needs the policy `masilia_taxonomy/manage` (limited to the taxonomies it should reach) for the service, the REST API and the "Add an entry" button of the content form, **and** the content policies `read`, `create`, `edit`, `publish`, `remove`/`cleanup` as needed on the section `taxonomies`, as the tree and the forms are the standard ones of Ibexa. The entry picker reads the repository as the service, after the `masilia_taxonomy/read` check.
+A user needs the policy `masilia_taxonomy/manage` (limited to the taxonomies it should reach) for the service, the REST API and the "Add an entry" button of the content form, **and** the content policies `read`, `create`, `edit`, `publish`, `remove`/`cleanup` as needed on the section `taxonomies`, as the tree and the forms are the standard ones of Ibexa. The entry picker, the *Content* tab and the suggestions need `masilia_taxonomy/assign` to change what a content holds; the REST and GraphQL reads, the tree API, the assistant's `taxonomy.list` / `taxonomy.find` and the menu apply `masilia_taxonomy/read` with the Taxonomy limitation, and the service itself does not check reads (the front office, Twig and the field views read it as a visitor).
 
 ## Rules kept for you
 

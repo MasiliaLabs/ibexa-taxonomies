@@ -32,6 +32,12 @@ interface TaxonomyConfigurationInterface
      */
     public function getFieldMapping(string $taxonomy): array;
 
+    /** Whether the taxonomy has an item in the main menu of the admin (`register_main_menu`, true by default). */
+    public function isInMainMenu(string $taxonomy): bool;
+
+    /** Whether the view of an entry has the Content tab (`assigned_content_tab`, true by default). */
+    public function hasAssignedContentTab(string $taxonomy): bool;
+
     /** The taxonomy whose entries are contents of this type, or null when it is not a taxonomy content type. */
     public function getTaxonomyOfContentType(string $contentTypeIdentifier): ?string;
 }

@@ -9,6 +9,7 @@ use Masilia\Contracts\IbexaAi\Os\CapabilityResult;
 use Masilia\Contracts\IbexaAi\Os\Risk;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
+use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
 
 /** @internal */
 final class TaxonomyFindCapability extends AbstractCapability
@@ -18,6 +19,7 @@ final class TaxonomyFindCapability extends AbstractCapability
     public function __construct(
         private readonly TaxonomyServiceInterface $taxonomies,
         private readonly TaxonomyConfigurationInterface $configuration,
+        private readonly TaxonomyAccess $access,
     ) {
     }
 
@@ -66,7 +68,7 @@ final class TaxonomyFindCapability extends AbstractCapability
 
         $found = [];
         foreach ($only !== '' ? [$only] : $this->configuration->getTaxonomies() as $taxonomy) {
-            if (!$this->configuration->hasTaxonomy($taxonomy)) {
+            if (!$this->configuration->hasTaxonomy($taxonomy) || !$this->access->canRead($taxonomy)) {
                 continue;
             }
             foreach ($this->taxonomies->loadAllEntries($taxonomy) as $entry) {

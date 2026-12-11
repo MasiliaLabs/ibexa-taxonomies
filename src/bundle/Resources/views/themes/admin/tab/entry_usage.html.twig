@@ -1,19 +1,85 @@
 {% trans_default_domain 'masilia_ibexa_taxonomies' %}
 
-<div class="ibexa-details">
-    <section class="ibexa-details__item">
-        <h3 class="ibexa-details__item-title">{{ 'usage.title'|trans({ '%count%': usage_total }) }}</h3>
-        {% if usage_items is empty %}
-            <p class="text-muted">{{ 'usage.empty'|trans }}</p>
-        {% else %}
-            <ul class="list-unstyled">
-                {% for item in usage_items %}
-                    <li><a href="{{ path('ibexa.content.view', { contentId: item.contentId, locationId: item.locationId }) }}">{{ item.name }}</a></li>
-                {% endfor %}
-            </ul>
-            {% if usage_total > usage_items|length %}
-                <p class="text-muted">{{ 'usage.more'|trans({ '%shown%': usage_items|length, '%total%': usage_total }) }}</p>
+<div class="masilia-taxonomy-usage"
+    data-assign-url="{{ path('masilia.ibexa_taxonomies.api.contents', { id: usage_entry_id, action: 'assign' }) }}"
+    data-unassign-url="{{ path('masilia.ibexa_taxonomies.api.contents', { id: usage_entry_id, action: 'unassign' }) }}"
+    {% if usage_can_assign %}data-udw-config="{{ ibexa_udw_config('multiple', {}) }}"{% endif %}>
+    <div class="ibexa-details">
+        <section class="ibexa-details__item">
+            <h3 class="ibexa-details__item-title">{{ 'usage.title'|trans({ '%count%': usage_total }) }}</h3>
+
+            {% if usage_can_assign %}
+                <div class="masilia-taxonomy-usage__actions">
+                    <button type="button" class="btn ibexa-btn ibexa-btn--secondary ibexa-btn--small masilia-taxonomy-usage__assign">{{ 'usage.assign'|trans }}</button>
+                    <button type="button" class="btn ibexa-btn ibexa-btn--secondary ibexa-btn--small masilia-taxonomy-usage__unassign" disabled>{{ 'usage.unassign'|trans }}</button>
+                </div>
             {% endif %}
-        {% endif %}
-    </section>
+            <p class="masilia-taxonomy-usage__message ibexa-form-error" role="alert" hidden></p>
+
+            {% if usage_items is empty %}
+                <p class="text-muted">{{ 'usage.empty'|trans }}</p>
+            {% else %}
+                <table class="table ibexa-table">
+                    <thead>
+                        <tr>
+                            {% if usage_can_assign %}<th class="ibexa-table__header-cell ibexa-table__header-cell--checkbox"></th>{% endif %}
+                            <th class="ibexa-table__header-cell">{{ 'usage.column.name'|trans }}</th>
+                            <th class="ibexa-table__header-cell">{{ 'usage.column.type'|trans }}</th>
+                            <th class="ibexa-table__header-cell">{{ 'usage.column.modified'|trans }}</th>
+                            <th class="ibexa-table__header-cell">{{ 'usage.column.language'|trans }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in usage_items %}
+                            <tr class="ibexa-table__row">
+                                {% if usage_can_assign %}
+                                    <td class="ibexa-table__cell ibexa-table__cell--has-checkbox">
+                                        <input type="checkbox" class="ibexa-input ibexa-input--checkbox masilia-taxonomy-usage__check" value="{{ item.contentId }}" aria-label="{{ item.name }}">
+                                    </td>
+                                {% endif %}
+                                <td class="ibexa-table__cell"><a href="{{ path('ibexa.content.view', { contentId: item.contentId, locationId: item.locationId }) }}">{{ item.name }}</a></td>
+                                <td class="ibexa-table__cell">{{ item.type }}</td>
+                                <td class="ibexa-table__cell">{{ item.modified|ibexa_full_datetime }}</td>
+                                <td class="ibexa-table__cell">{{ item.language }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                {% if usage_pages > 1 %}
+                    {% set route = app.request.attributes.get('_route') %}
+                    {% set route_parameters = app.request.attributes.get('_route_params') %}
+                    <nav class="masilia-taxonomy-usage__pages" aria-label="{{ 'usage.pages'|trans }}">
+                        {% if usage_page > 1 %}
+                            <a class="btn ibexa-btn ibexa-btn--ghost ibexa-btn--small" href="{{ path(route, route_parameters|merge(app.request.query.all)|merge({ (usage_page_parameter): usage_page - 1 })) }}#ibexa-tab-location-view-masilia-taxonomy-usage">‹ {{ 'usage.previous'|trans }}</a>
+                        {% endif %}
+                        <span>{{ 'usage.page'|trans({ '%page%': usage_page, '%pages%': usage_pages }) }}</span>
+                        {% if usage_page < usage_pages %}
+                            <a class="btn ibexa-btn ibexa-btn--ghost ibexa-btn--small" href="{{ path(route, route_parameters|merge(app.request.query.all)|merge({ (usage_page_parameter): usage_page + 1 })) }}#ibexa-tab-location-view-masilia-taxonomy-usage">{{ 'usage.next'|trans }} ›</a>
+                        {% endif %}
+                    </nav>
+                {% endif %}
+            {% endif %}
+        </section>
+    </div>
+
+    {% if usage_can_assign %}
+        <div class="modal fade ibexa-modal masilia-taxonomy-usage__modal" tabindex="-1" role="dialog" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header ibexa-modal__header">
+                        <h5 class="modal-title ibexa-modal__title">{{ 'usage.unassign_title'|trans }}</h5>
+                        <button type="button" class="btn ibexa-btn ibexa-btn--no-text ibexa-btn--ghost" data-bs-dismiss="modal" aria-label="{{ 'usage.cancel'|trans }}">&times;</button>
+                    </div>
+                    <div class="modal-body ibexa-modal__body">
+                        <p class="masilia-taxonomy-usage__confirm"></p>
+                    </div>
+                    <div class="modal-footer ibexa-modal__footer">
+                        <button type="button" class="btn ibexa-btn ibexa-btn--primary masilia-taxonomy-usage__confirm-button">{{ 'usage.unassign'|trans }}</button>
+                        <button type="button" class="btn ibexa-btn ibexa-btn--secondary" data-bs-dismiss="modal">{{ 'usage.cancel'|trans }}</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
 </div>

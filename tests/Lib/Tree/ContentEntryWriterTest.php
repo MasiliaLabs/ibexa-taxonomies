@@ -10,6 +10,8 @@ use Ibexa\Contracts\Core\Repository\LocationService;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\LocationCreateStruct;
+use Ibexa\Contracts\Core\Repository\Values\Content\LocationList;
+use Ibexa\Contracts\Core\Repository\Values\Content\LocationUpdateStruct;
 use Ibexa\Core\Repository\Values\Content\Content;
 use Ibexa\Core\Repository\Values\Content\ContentCreateStruct;
 use Ibexa\Core\Repository\Values\Content\ContentUpdateStruct;
@@ -33,6 +35,14 @@ final class ContentEntryWriterTest extends TestCase
     private array $moves = [];
     /** @var list<int> */
     private array $deleted = [];
+    /** @var list<array{int, ?int, ?int, ?int}> the location updates: location id, priority, sort field, sort order */
+    private array $updates = [];
+    /** @var array<int, int> the priority of each location (default 0) */
+    private array $priorities = [];
+    /** @var array<int, int> the sort field of each location (default: by name) */
+    private array $sortFields = [];
+    /** @var list<int> the locations below the parent of the entry (content 5, location 50, parent 2) */
+    private array $siblings = [];
 
     protected function setUp(): void
     {
@@ -75,8 +85,18 @@ final class ContentEntryWriterTest extends TestCase
         $types->method('loadContentType')->willReturn($type);
 
         $locations = $this->createStub(LocationService::class);
-        $locations->method('loadLocationByRemoteId')->willReturn(new Location(['id' => 2]));
-        $locations->method('loadLocation')->willReturnCallback(static fn (int $id): Location => new Location(['id' => $id]));
+        $locations->method('loadLocationByRemoteId')->willReturn(new Location(['id' => 2, 'sortField' => Location::SORT_FIELD_NAME, 'sortOrder' => Location::SORT_ORDER_ASC]));
+        $locations->method('loadLocation')->willReturnCallback(fn (int $id): Location => new Location(['id' => $id, 'parentLocationId' => 2, 'priority' => $this->priorities[$id] ?? 0, 'sortField' => $this->sortFields[$id] ?? Location::SORT_FIELD_NAME, 'sortOrder' => Location::SORT_ORDER_ASC]));
+        $locations->method('loadLocationChildren')->willReturnCallback(fn (): LocationList => new LocationList([
+            'locations' => array_map(fn (int $id): Location => new Location(['id' => $id, 'priority' => $this->priorities[$id] ?? 0]), $this->siblings),
+            'totalCount' => \count($this->siblings),
+        ]));
+        $locations->method('newLocationUpdateStruct')->willReturnCallback(static fn (): LocationUpdateStruct => new LocationUpdateStruct());
+        $locations->method('updateLocation')->willReturnCallback(function (Location $location, LocationUpdateStruct $struct): Location {
+            $this->updates[] = [$location->id, $struct->priority, $struct->sortField, $struct->sortOrder];
+
+            return $location;
+        });
         $locations->method('newLocationCreateStruct')->willReturnCallback(static fn (int $parent): LocationCreateStruct => new LocationCreateStruct(['parentLocationId' => $parent]));
         $locations->method('moveSubtree')->willReturnCallback(function (Location $location, Location $parent): void {
             $this->moves[] = [$location->id, $parent->id];
@@ -141,6 +161,42 @@ final class ContentEntryWriterTest extends TestCase
         $this->writer->move($this->entry(), null);
 
         self::assertSame([[50, 80], [50, 2]], $this->moves);
+        // A moved entry goes last among its new siblings: 20 is the highest priority below its parent here.
+        $this->siblings = [60, 70];
+        $this->priorities = [60 => 10, 70 => 20];
+        $this->updates = [];
+        $this->sortFields = [50 => Location::SORT_FIELD_PRIORITY];
+        $this->writer->move($this->entry(), 8);
+        self::assertSame([[50, 30, null, null]], $this->updates);
+    }
+
+    public function testAnOrderSetsThePrioritiesInStepsOfTenAndTheSortOfTheParent(): void
+    {
+        // Content 5, 6, 7 have the locations 50, 60, 70.
+        $this->priorities = [50 => 10, 60 => 30];
+        $changed = $this->writer->order('tags', null, [5, 6, 7]);
+
+        // The folder is sorted by name: it takes the priority sort; 50 is in place; 60 and 70 move.
+        self::assertSame(3, $changed);
+        self::assertSame([[2, null, Location::SORT_FIELD_PRIORITY, Location::SORT_ORDER_ASC], [60, 20, null, null], [70, 30, null, null]], $this->updates);
+
+        $this->updates = [];
+        self::assertSame(3, $this->writer->order('tags', null, [5, 6, 7], dryRun: true));
+        self::assertSame([], $this->updates, 'a dry run writes nothing');
+    }
+
+    public function testANewEntryIsPutLastAndOneThatHasAPriorityIsLeftAlone(): void
+    {
+        $this->siblings = [51, 60];
+        $this->priorities = [51 => 40, 60 => 10];
+        $this->writer->placeLast(5);
+        self::assertSame([[50, null, Location::SORT_FIELD_PRIORITY, Location::SORT_ORDER_ASC], [50, 50, null, null]], $this->updates);
+
+        $this->updates = [];
+        $this->priorities[50] = 5;
+        $this->sortFields[50] = Location::SORT_FIELD_PRIORITY;
+        $this->writer->placeLast(5);
+        self::assertSame([], $this->updates);
     }
 
     public function testDeletingDeletesTheContent(): void

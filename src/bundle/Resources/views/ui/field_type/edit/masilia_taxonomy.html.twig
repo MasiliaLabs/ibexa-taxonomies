@@ -1,14 +1,29 @@
-{% use '@ibexadesign/ui/form_fields/dropdown_widget.html.twig' %}
-
+{# The field of a taxonomy in the content form: the <select> stays the value of the form (hidden, so the validation and the submit are
+   Symfony's), and the script (field/index.tsx) draws the chosen entries as chips, a button that opens the tree of the taxonomy and, for
+   who may manage it, "Add an entry". It reads its settings from data-config. #}
 {%- block masilia_taxonomy_entry_choice_widget -%}
-    {% set attr = attr|merge({'class': 'ibexa-data-source__input ibexa-data-source__input--masilia_taxonomy'}) %}
-    {# An editor who may manage the taxonomy can add an entry from here: the script (taxonomy-create.js) reads these. #}
-    {% if can_create %}
-        {% set attr = attr|merge({
-            'data-masilia-create-url': path('masilia.ibexa_taxonomies.api.create', { taxonomy: taxonomy }),
-            'data-masilia-root-entry': root_entry_id,
-            'data-masilia-language': language_code,
-        }) %}
-    {% endif %}
-    {{ block('choice_widget') }}
+    {% set config = {
+        api: path('masilia.ibexa_taxonomies.tree.root', { taxonomy: taxonomy })|replace({ ('/root/' ~ taxonomy): '' }),
+        taxonomy: taxonomy,
+        rootEntryId: root_entry_id,
+        language: language_code,
+        maxEntries: max_entries,
+        multiple: multiple ? true : false,
+        disabled: disabled ? true : false,
+        suggest: can_suggest ? { url: path('masilia.ibexa_taxonomies.tree.suggest', { taxonomy: taxonomy }), fieldTypes: suggest_field_types } : null,
+        createUrl: can_create ? path('masilia.ibexa_taxonomies.api.create', { taxonomy: taxonomy }) : null,
+    } %}
+    {% set attr = attr|merge({ class: 'ibexa-data-source__input ibexa-data-source__input--masilia_taxonomy', hidden: 'hidden' }) %}
+    <div class="masilia-taxonomy-field js-masilia-taxonomy-field" data-config="{{ config|json_encode|e('html_attr') }}">
+        {# Not the choice_widget of the admin theme: it draws the dropdown of Ibexa, and the field has its own picker. #}
+        <select {{ block('widget_attributes') }}{% if multiple %} multiple="multiple"{% endif %}>
+            {%- if placeholder is not none -%}
+                <option value=""{% if value is empty %} selected="selected"{% endif %}>{{ placeholder }}</option>
+            {%- endif -%}
+            {%- for choice in choices -%}
+                <option value="{{ choice.value }}"{% if choice is selectedchoice(value) %} selected="selected"{% endif %}>{{ choice.label }}</option>
+            {%- endfor -%}
+        </select>
+        <div class="masilia-taxonomy-field__ui"></div>
+    </div>
 {%- endblock -%}

@@ -47,6 +47,46 @@ MasiliaTaxonomyEntry:
                 type: "MasiliaTaxonomyEntry"
                 resolve: "@=query('MasiliaTaxonomyEntryParent', value)"
 
+MasiliaTaxonomy:
+    type: object
+    config:
+        description: "A taxonomy: its entries, one by one or as a list (the entries the user may read: a hidden entry only shows to who manages the taxonomy)"
+        fields:
+            name:
+                type: "String!"
+                resolve: "@=value['name']"
+            label:
+                type: "String!"
+                resolve: "@=value['label']"
+            count:
+                type: "Int!"
+                description: "How many entries the taxonomy has"
+                resolve: "@=query('MasiliaTaxonomyCount', value)"
+            entry:
+                type: "MasiliaTaxonomyEntry"
+                description: "One entry, by its id (the id of its content) or by its identifier"
+                args:
+                    id:
+                        type: "Int"
+                    identifier:
+                        type: "String"
+                resolve: "@=query('MasiliaTaxonomyEntry', value, args['id'], args['identifier'])"
+            entries:
+                type: "[MasiliaTaxonomyEntry]"
+                description: "The entries in the order of the tree (parents before their children), or only the top level with roots: true"
+                args:
+                    roots:
+                        type: "Boolean"
+                        defaultValue: false
+                    offset:
+                        type: "Int"
+                        defaultValue: 0
+                    limit:
+                        type: "Int"
+                        description: "At most 500"
+                        defaultValue: 100
+                resolve: "@=query('MasiliaTaxonomyList', value, args['roots'], args['offset'], args['limit'])"
+
 MasiliaTaxonomyLocalizedText:
     type: object
     config:

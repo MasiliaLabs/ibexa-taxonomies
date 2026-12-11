@@ -23,6 +23,11 @@ use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
  */
 final class ContentEntryWriter implements EntryWriter
 {
+    /** The gap between two priorities: room to put an entry between two others by hand. */
+    private const int STEP = 10;
+
+    private const int PAGE = 100;
+
     public function __construct(
         private readonly TaxonomyConfigurationInterface $configuration,
         private readonly ContentService $contentService,
@@ -86,7 +91,74 @@ final class ContentEntryWriter implements EntryWriter
         $this->repository->sudo(function () use ($entry, $parentId): void {
             $location = $this->locationService->loadLocation((int) $this->contentService->loadContentInfo($entry->id)->mainLocationId);
             $this->locationService->moveSubtree($location, $this->parentLocation($entry->taxonomy, $parentId));
+            $this->placeLast($entry->id, true);
         });
+    }
+
+    public function order(string $taxonomy, ?int $parentId, array $orderedIds, bool $dryRun = false): int
+    {
+        return $this->repository->sudo(function () use ($taxonomy, $parentId, $orderedIds, $dryRun): int {
+            $changed = 0;
+            $parent = $this->parentLocation($taxonomy, $parentId);
+            if ($parent->sortField !== Location::SORT_FIELD_PRIORITY || $parent->sortOrder !== Location::SORT_ORDER_ASC) {
+                ++$changed;
+                if (!$dryRun) {
+                    $this->sortByPriority($parent);
+                }
+            }
+            foreach ($orderedIds as $index => $id) {
+                $location = $this->locationService->loadLocation((int) $this->contentService->loadContentInfo($id)->mainLocationId);
+                $priority = ($index + 1) * self::STEP;
+                if ($location->priority !== $priority) {
+                    ++$changed;
+                    if (!$dryRun) {
+                        $struct = $this->locationService->newLocationUpdateStruct();
+                        $struct->priority = $priority;
+                        $this->locationService->updateLocation($location, $struct);
+                    }
+                }
+            }
+
+            return $changed;
+        });
+    }
+
+    public function placeLast(int $id, bool $force = false): void
+    {
+        $this->repository->sudo(function () use ($id, $force): void {
+            $location = $this->locationService->loadLocation((int) $this->contentService->loadContentInfo($id)->mainLocationId);
+            if ($location->sortField !== Location::SORT_FIELD_PRIORITY || $location->sortOrder !== Location::SORT_ORDER_ASC) {
+                $this->sortByPriority($location);
+            }
+            if (!$force && $location->priority !== 0) {
+                return;
+            }
+
+            $last = 0;
+            $parent = $this->locationService->loadLocation($location->parentLocationId);
+            for ($offset = 0;; $offset += self::PAGE) {
+                $page = $this->locationService->loadLocationChildren($parent, $offset, self::PAGE);
+                foreach ($page->locations as $sibling) {
+                    if ($sibling->id !== $location->id) {
+                        $last = max($last, $sibling->priority);
+                    }
+                }
+                if ($offset + self::PAGE >= $page->totalCount) {
+                    break;
+                }
+            }
+            $struct = $this->locationService->newLocationUpdateStruct();
+            $struct->priority = $last + self::STEP;
+            $this->locationService->updateLocation($location, $struct);
+        });
+    }
+
+    private function sortByPriority(Location $location): void
+    {
+        $struct = $this->locationService->newLocationUpdateStruct();
+        $struct->sortField = Location::SORT_FIELD_PRIORITY;
+        $struct->sortOrder = Location::SORT_ORDER_ASC;
+        $this->locationService->updateLocation($location, $struct);
     }
 
     public function delete(int $id): void

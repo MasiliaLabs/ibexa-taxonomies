@@ -6,6 +6,10 @@ namespace Masilia\IbexaTaxonomies\Tests\Lib;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Ibexa\Contracts\Core\Persistence\Content\ContentInfo as PersistenceContentInfo;
+use Ibexa\Contracts\Core\Persistence\Content\Handler as PersistenceContentHandler;
+use Ibexa\Contracts\Core\Persistence\Content\Location as PersistenceLocation;
+use Ibexa\Contracts\Core\Persistence\Handler as PersistenceHandler;
 use Ibexa\Contracts\Core\Repository\ContentService;
 use Ibexa\Contracts\Core\Repository\ContentTypeService;
 use Ibexa\Contracts\Core\Repository\Events\Content\BeforeCopyContentEvent;
@@ -33,7 +37,9 @@ use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryCreateStruct;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Event\ContentEventsSubscriber;
+use Ibexa\Core\Search\Common\BackgroundIndexer;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
+use Masilia\IbexaTaxonomies\Search\EntryReindexer;
 use Masilia\IbexaTaxonomies\Tests\Lib\Tree\ContentFixtures;
 use Masilia\IbexaTaxonomies\Tests\Lib\Tree\InMemoryTree;
 use PHPUnit\Framework\TestCase;
@@ -49,6 +55,9 @@ final class ContentEventsSubscriberTest extends TestCase
     private ContentEventsSubscriber $subscriber;
     private ContentService $contents;
 
+    /** @var list<int> the contents handed to the background indexer */
+    private array $reindexed = [];
+
     /** @var array<int, list<int>> the locations below a location (a location has the id of its content here) */
     private array $below = [];
 
@@ -56,6 +65,8 @@ final class ContentEventsSubscriberTest extends TestCase
     {
         $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $this->connection->executeStatement('CREATE TABLE masilia_taxonomy_assignments (id INTEGER PRIMARY KEY AUTOINCREMENT, entry_id INT NOT NULL, content_id INT NOT NULL, version_no INT NOT NULL, field_id INT NOT NULL)');
+        $this->connection->executeStatement('CREATE TABLE ibexa_content (id INTEGER PRIMARY KEY, current_version INT NOT NULL)');
+        $this->connection->executeStatement('INSERT INTO ibexa_content (id, current_version) VALUES (900, 1)');
         $this->tree = new InMemoryTree();
 
         $types = $this->createStub(ContentTypeService::class);
@@ -77,7 +88,27 @@ final class ContentEventsSubscriberTest extends TestCase
 
         $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => 'Tags']]]);
         $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class));
-        $this->subscriber = new ContentEventsSubscriber($configuration, $this->tree, new AssignmentGateway($this->connection), $this->contents, $types, $locations, $repository);
+        $indexer = new class($this->reindexed) implements BackgroundIndexer {
+            /** @param list<int> $registered */
+            public function __construct(private array &$registered)
+            {
+            }
+
+            public function registerContent(PersistenceContentInfo $contentInfo): void
+            {
+                $this->registered[] = $contentInfo->id;
+            }
+
+            public function registerLocation(PersistenceLocation $location): void
+            {
+            }
+        };
+        $contentHandler = $this->createStub(PersistenceContentHandler::class);
+        $contentHandler->method('loadContentInfo')->willReturnCallback(static fn (int $id): PersistenceContentInfo => new PersistenceContentInfo(['id' => $id]));
+        $persistence = $this->createStub(PersistenceHandler::class);
+        $persistence->method('contentHandler')->willReturn($contentHandler);
+        $reindexer = new EntryReindexer(new AssignmentGateway($this->connection), $indexer, $persistence);
+        $this->subscriber = new ContentEventsSubscriber($configuration, $this->tree, new AssignmentGateway($this->connection), $this->contents, $types, $locations, $repository, $reindexer);
     }
 
     private function info(int $id, int $type): ContentInfo
@@ -193,6 +224,7 @@ final class ContentEventsSubscriberTest extends TestCase
         $this->subscriber->onDelete(new DeleteContentEvent([], $info));
 
         self::assertSame([$keep], $gateway->findEntryIds(1, 1), 'the hidden entry and what is below it go too');
+        self::assertSame([900], $this->reindexed, 'the content that used them is indexed again, once');
         // The note of what goes is forgotten once used.
         $this->subscriber->onDelete(new DeleteContentEvent([], $info));
         self::assertSame([$keep], $gateway->findEntryIds(1, 1));
@@ -226,6 +258,7 @@ final class ContentEventsSubscriberTest extends TestCase
         $this->subscriber->onTrash(new TrashEvent(null, $location));
 
         self::assertSame([$keep], $gateway->findEntryIds(1, 1));
+        self::assertSame([900], $this->reindexed);
     }
 
     public function testTrashingAnotherContentRemovesNothing(): void
@@ -239,6 +272,6 @@ final class ContentEventsSubscriberTest extends TestCase
         $this->subscriber->onTrash(new TrashEvent(null, $location));
 
         self::assertSame([$keep], $gateway->findEntryIds(1, 1));
+        self::assertSame([], $this->reindexed);
     }
-
 }

@@ -38,6 +38,8 @@ final class Configuration implements ConfigurationInterface
                         ->children()
                             ->scalarNode('label')->info('The name shown in the admin (default: the taxonomy name)')->end()
                             ->scalarNode('content_type')->info('The content type of an entry (default: taxonomy_entry_<name>: one type per taxonomy)')->end()
+                            ->booleanNode('register_main_menu')->defaultTrue()->info('Whether the taxonomy has an item in the main menu of the admin')->end()
+                            ->booleanNode('assigned_content_tab')->defaultTrue()->info('Whether the view of an entry has the Content tab (the contents that use it, assign and unassign)')->end()
                             ->scalarNode('parent_location_remote_id')->info('The remote id of the folder that holds the contents of the entries (default: taxonomy_<name>_folder)')->end()
                             ->arrayNode('field_mappings')
                                 ->info('The fields of the content type that carry the identifier and the name of an entry (defaults: identifier, name; and, when the content type has them, description and image)')

@@ -17,8 +17,7 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
 /**
  * One item per taxonomy under the Admin group of the Ibexa sidebar, for those who may see the taxonomies. It opens the folder of the
- * taxonomy in the standard location view: the content tree of Ibexa, rooted on that folder (see TaxonomyTreeRoots), is the tree of the
- * entries.
+ * taxonomy in the standard location view, which has the taxonomy tree on its left (see location_view.html.twig).
  *
  * @internal
  */
@@ -47,7 +46,7 @@ final readonly class MainMenuBuilderListener implements EventSubscriberInterface
 
         $order = 160;
         foreach ($this->configuration->getSiteTaxonomies() as $taxonomy) {
-            if (!$this->access->canRead($taxonomy)) {
+            if (!$this->configuration->isInMainMenu($taxonomy) || !$this->access->canRead($taxonomy)) {
                 continue;
             }
             try {

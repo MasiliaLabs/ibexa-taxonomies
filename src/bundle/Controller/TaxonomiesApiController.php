@@ -11,6 +11,7 @@ use Masilia\Contracts\IbexaTaxonomies\Exception\InvalidTaxonomyEntry;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryCreateStruct;
+use Masilia\IbexaTaxonomies\Service\BulkAssigner;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,6 +32,7 @@ final class TaxonomiesApiController extends Controller
     public function __construct(
         private readonly TaxonomyServiceInterface $taxonomies,
         private readonly LanguageService $languageService,
+        private readonly BulkAssigner $bulkAssigner,
     ) {
     }
 
@@ -61,6 +63,34 @@ final class TaxonomiesApiController extends Controller
             'parentId' => $entry->parentId,
             'level' => $entry->level,
         ], Response::HTTP_CREATED);
+    }
+
+    /**
+     * Gives the entry to, or takes it off, the contents of the request ({"contentIds": [..]}): a new version of each is published as the
+     * editor would. Needs masilia_taxonomy/assign (and the content permissions of the repository, per content); a content that cannot
+     * take it is reported in "skipped" with the reason, and the others are done.
+     */
+    #[Route('/entries/{id}/contents/{action}', name: self::ROUTE_PREFIX.'contents', requirements: ['id' => '\d+', 'action' => 'assign|unassign'], methods: ['POST'])]
+    public function contents(Request $request, int $id, string $action): JsonResponse
+    {
+        $this->denyAccessUnlessGranted(new Attribute('masilia_taxonomy', 'assign'));
+        $ids = [];
+        foreach (\is_array($this->body($request)['contentIds'] ?? null) ? $this->body($request)['contentIds'] : [] as $contentId) {
+            if (\is_int($contentId) && $contentId > 0) {
+                $ids[] = $contentId;
+            }
+        }
+        if ($ids === []) {
+            return new JsonResponse(['error' => ['code' => 'invalid_request', 'message' => 'contentIds must hold at least one content id.']], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        try {
+            $entry = $this->taxonomies->loadEntry($id);
+        } catch (TaxonomyEntryNotFound $e) {
+            return new JsonResponse(['error' => ['code' => 'not_found', 'message' => $e->getMessage()]], Response::HTTP_NOT_FOUND);
+        }
+
+        return new JsonResponse($this->bulkAssigner->applyAuto($entry, $ids, $action === 'assign'));
     }
 
     /** @return array<string, mixed> */

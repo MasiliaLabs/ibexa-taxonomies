@@ -22,11 +22,12 @@ final class EntryFactory
     }
 
     /**
-     * @param list<int> $path the ids of the ancestor entries, root first
+     * @param list<int> $path   the ids of the ancestor entries, root first
+     * @param bool      $hidden whether the location of the entry is invisible
      *
      * @return TaxonomyEntry|null null when the content has no identifier (it cannot be told from another entry)
      */
-    public function create(Content $content, string $taxonomy, array $path): ?TaxonomyEntry
+    public function create(Content $content, string $taxonomy, array $path, bool $hidden = false): ?TaxonomyEntry
     {
         $mapping = $this->configuration->getFieldMapping($taxonomy);
         $identifier = trim((string) $content->getFieldValue($mapping['identifier']));
@@ -64,6 +65,7 @@ final class EntryFactory
             $content->contentInfo->remoteId,
             $descriptions,
             $imageContentId,
+            $hidden,
         );
     }
 }

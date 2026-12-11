@@ -30,7 +30,7 @@ use Symfony\Component\Cache\Adapter\TagAwareAdapter;
  *   folder (location 1)
  *   ├─ A  (content 10)
  *   │   └─ A1 (content 11)
- *   ├─ B  (content 20, hidden: it and what is below are not read)
+ *   ├─ B  (content 20, hidden: it and what is below are read, flagged hidden, and left out of the lists)
  *   │   └─ B1 (content 21)
  *   ├─ C  (content 30)
  *   └─ a content of another type (content 40): not an entry
@@ -93,6 +93,18 @@ final class LocationEntryReaderTest extends TestCase
 
     public function testTheTreeIsReadInTreeOrderWithoutHiddenEntriesAndOtherTypes(): void
     {
+        $reader = $this->reader();
+        $all = $reader->all('tags');
+
+        self::assertSame([10, 11, 30], array_map(static fn ($entry): int => $entry->id, $all));
+        self::assertSame([10, 11, 20, 21, 30], array_map(static fn ($entry): int => $entry->id, $reader->all('tags', true)));
+        self::assertSame([false, false, true, true, false], array_map(static fn ($entry): bool => $entry->hidden, $reader->all('tags', true)));
+        self::assertSame(3, $reader->count('tags'));
+        self::assertSame(5, $reader->count('tags', true));
+    }
+
+    public function testTheTreeIsReadInTreeOrder(): void
+    {
         $all = $this->reader()->all('tags');
 
         self::assertSame([10, 11, 30], array_map(static fn ($entry): int => $entry->id, $all));
@@ -107,12 +119,12 @@ final class LocationEntryReaderTest extends TestCase
         $reader = $this->reader();
 
         self::assertSame(11, $reader->findByIdentifier('tags', 'a1')?->id);
-        self::assertNull($reader->findByIdentifier('tags', 'b'), 'hidden');
+        self::assertSame(20, $reader->findByIdentifier('tags', 'b')?->id, 'a hidden entry is still known: a content keeps what it was tagged with');
+        self::assertSame(21, $reader->find(21)?->id);
         self::assertSame('c', $reader->find(30)?->identifier);
         self::assertNull($reader->find(40), 'not an entry');
         self::assertSame([11, 30], array_keys($reader->findMany([11, 40, 30])));
         self::assertSame(11, $reader->findByRemoteId('remote-11')?->id);
-        self::assertSame(3, $reader->count('tags'));
     }
 
     public function testTheTreeRelationsAreReadFromTheEntries(): void
@@ -125,6 +137,12 @@ final class LocationEntryReaderTest extends TestCase
         self::assertSame([11], array_map(static fn ($entry): int => $entry->id, $reader->children($a)));
         self::assertSame([11], array_map(static fn ($entry): int => $entry->id, $reader->descendants($a)));
         self::assertSame([10, 11], $reader->subtreeIds($a));
+        $b = $reader->find(20);
+        self::assertNotNull($b);
+        self::assertSame([], $reader->children($b), 'the hidden ones are left out of the lists');
+        self::assertSame([21], array_map(static fn ($entry): int => $entry->id, $reader->children($b, true)));
+        self::assertSame([20, 21], $reader->subtreeIds($b), 'the subtree of a hidden entry still counts its contents');
+        self::assertSame([10, 20, 30], array_map(static fn ($entry): int => $entry->id, $reader->roots('tags', true)));
         self::assertSame([30], $reader->subtreeIds($reader->find(30) ?? $a));
     }
 

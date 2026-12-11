@@ -31,6 +31,12 @@ final class MasiliaIbexaTaxonomiesExtension extends Extension implements Prepend
                     'limitation_value_templates' => [['template' => '@MasiliaIbexaTaxonomies/ui/limitation/taxonomy_value.html.twig', 'priority' => 0]],
                 ],
                 'admin_group' => [
+                    // The folder of a taxonomy and its entries have the taxonomy tree on their left, in place of the content tree.
+                    'content_view' => ['full' => ['masilia_taxonomy' => [
+                        'controller' => 'Ibexa\\Bundle\\AdminUi\\Controller\\ContentViewController::locationViewAction',
+                        'template' => '@MasiliaIbexaTaxonomies/themes/admin/taxonomy/location_view.html.twig',
+                        'match' => ['@Masilia\\IbexaTaxonomies\\View\\IsTaxonomyLocationMatcher' => true],
+                    ]]],
                     'admin_ui_forms' => [
                         'content_edit' => [
                             'form_templates' => [['template' => '@MasiliaIbexaTaxonomies/ui/field_type/edit/masilia_taxonomy.html.twig', 'priority' => 0]],
@@ -83,6 +89,18 @@ final class MasiliaIbexaTaxonomiesExtension extends Extension implements Prepend
 
         // Siteaccess-aware settings (ibexa.site_access.config.<scope>.masilia_taxonomy.*): how many contents the "Used by" tab lists.
         $container->setParameter('ibexa.site_access.config.default.masilia_taxonomy.admin_ui.contents_limit', 100);
+        // An entry with this many entries in its subtree (itself included) or more is not deleted from the REST API nor from the tree: too
+        // much goes with it at once.
+        $container->setParameter('ibexa.site_access.config.default.masilia_taxonomy.admin_ui.delete_subtree_size_limit', 100);
+        // Whether the Solr document of an entry carries the vector of its names and descriptions (needs an embedding model: see the README).
+        // (set unless the project already did, so that its own value wins)
+        if (!$container->hasParameter('ibexa.site_access.config.default.masilia_taxonomy.search.index_embeddings')) {
+            $container->setParameter('ibexa.site_access.config.default.masilia_taxonomy.search.index_embeddings', false);
+        }
+        // How many entries are suggested for a text, at most (the suggestions need the setting above).
+        $container->setParameter('ibexa.site_access.config.default.masilia_taxonomy.suggestions.limit', 3);
+        // The field types whose text says what a content is about (the text sent to the embedding model).
+        $container->setParameter('ibexa.site_access.config.default.masilia_taxonomy.suggestions.field_types', ['ibexa_string', 'ibexa_text', 'ibexa_richtext']);
 
         $config = $this->processConfiguration(new Configuration(), $configs);
         $container->setParameter('masilia_ibexa_taxonomies.taxonomies', $config['taxonomies']);

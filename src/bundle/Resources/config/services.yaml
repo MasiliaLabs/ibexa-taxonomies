@@ -20,13 +20,6 @@ services:
             $repository: '@ibexa.api.repository'
     Masilia\IbexaTaxonomies\Tree\EntryWriter: '@Masilia\IbexaTaxonomies\Tree\ContentEntryWriter'
 
-    # The content tree of the admin is rooted on the folders of the taxonomies (see the class).
-    Masilia\Bundle\IbexaTaxonomies\DependencyInjection\TaxonomyTreeRoots:
-        arguments:
-            $chain: !service_closure '@ibexa.config.resolver'
-        tags:
-            - { name: ibexa.site.config.resolver, priority: 200 }
-
     Masilia\IbexaTaxonomies\Security\TaxonomyAccess:
         arguments:
             $permissions: '@Ibexa\Contracts\Core\Repository\PermissionResolver'
@@ -53,6 +46,17 @@ services:
         arguments:
             $contentService: '@ibexa.api.service.content'
             $contentTypeService: '@ibexa.api.service.content_type'
+
+    Masilia\IbexaTaxonomies\Setup\TaxonomyInstaller:
+        arguments:
+            $contentTypeService: '@ibexa.api.service.content_type'
+            $contentService: '@ibexa.api.service.content'
+            $locationService: '@ibexa.api.service.location'
+            $sectionService: '@ibexa.api.service.section'
+            $roleService: '@ibexa.api.service.role'
+            $userService: '@ibexa.api.service.user'
+            $languageService: '@ibexa.api.service.language'
+            $repository: '@ibexa.api.repository'
 
     Masilia\IbexaTaxonomies\Service\TaxonomyEntryAssignmentService: ~
     Masilia\Contracts\IbexaTaxonomies\TaxonomyEntryAssignmentServiceInterface:
@@ -91,6 +95,21 @@ services:
     Masilia\IbexaTaxonomies\Tree\EntryReader:
         alias: Masilia\IbexaTaxonomies\Tree\LocationEntryReader
         public: true
+    Masilia\IbexaTaxonomies\Tree\TreeApi:
+        arguments:
+            $contentService: '@ibexa.api.service.content'
+            $locationService: '@ibexa.api.service.location'
+            $repository: '@ibexa.api.repository'
+    Masilia\IbexaTaxonomies\Suggestion\EntrySuggester:
+        arguments:
+            $searchService: '@ibexa.api.service.search'
+            $contentTypeService: '@ibexa.api.service.content_type'
+            $repository: '@ibexa.api.repository'
+    Masilia\IbexaTaxonomies\Search\EntryReindexer:
+        arguments:
+            $indexer: '@Ibexa\Bundle\Core\EventListener\BackgroundIndexingTerminateListener'
+            $persistence: '@ibexa.api.persistence_handler'
+
     Masilia\Bundle\IbexaTaxonomies\EventListener\EntryTreeCacheSubscriber:
         arguments:
             $contentTypeService: '@ibexa.api.service.content_type'
@@ -102,6 +121,11 @@ services:
             $contentService: '@ibexa.api.service.content'
             $contentTypeService: '@ibexa.api.service.content_type'
             $locationService: '@ibexa.api.service.location'
+            $repository: '@ibexa.api.repository'
+
+    Masilia\IbexaTaxonomies\Event\NewEntryOrderSubscriber:
+        arguments:
+            $contentTypeService: '@ibexa.api.service.content_type'
             $repository: '@ibexa.api.repository'
 
     Masilia\IbexaTaxonomies\Event\ContentEditValidationSubscriber: ~
@@ -124,6 +148,7 @@ services:
             - { name: ibexa.admin_ui.field_type.form.mapper.definition, fieldType: masilia_taxonomy_entry_assignment }
 
     Masilia\IbexaTaxonomies\Form\ImageAssetEmptyExtension: ~
+    Masilia\IbexaTaxonomies\Form\EntryFormMarkerExtension: ~
 
     Masilia\IbexaTaxonomies\Twig\TaxonomyExtension: ~
 
@@ -135,10 +160,16 @@ services:
             $contentService: '@ibexa.api.service.content'
             $searchService: '@ibexa.api.service.search'
 
-    Masilia\IbexaTaxonomies\View\IsEntryContentMatcher:
+    Masilia\IbexaTaxonomies\View\TaxonomyOfLocation: ~
+    Masilia\IbexaTaxonomies\View\IsTaxonomyLocationMatcher:
         tags: [{ name: ibexa.view.matcher }]
 
+    Masilia\Bundle\IbexaTaxonomies\Twig\TreeConfigExtension:
+        arguments:
+            $languageService: '@ibexa.api.service.language'
+
     Masilia\Bundle\IbexaTaxonomies\EventListener\EntrySidebarSubscriber: ~
+    Masilia\Bundle\IbexaTaxonomies\EventListener\HideEntryTabsSubscriber: ~
     Masilia\Bundle\IbexaTaxonomies\EventListener\CsrfTokenSubscriber: ~
     Masilia\Bundle\IbexaTaxonomies\EventListener\MainMenuBuilderListener:
         arguments:

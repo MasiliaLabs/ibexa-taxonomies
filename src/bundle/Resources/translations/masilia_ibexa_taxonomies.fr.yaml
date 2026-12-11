@@ -8,12 +8,97 @@ edit_form:
     name: "Nom de la nouvelle entrée"
     create: "Créer et choisir"
     cancel: "Annuler"
+    hidden: masquée
     failed: "L'entrée n'a pas pu être créée."
 tab:
     name: Taxonomies
     empty: Aucune entrée choisie.
 usage:
-    tab: 'Utilisé par'
-    title: 'Utilisé par %count% contenus'
+    tab: 'Contenus'
+    title: '%count% contenus utilisent cette entrée'
     empty: 'Aucun contenu n’utilise cette entrée.'
-    more: 'Les %shown% premiers contenus sur %total%.'
+    assign: 'Assigner des contenus'
+    unassign: 'Retirer'
+    unassign_title: 'Retirer des contenus'
+    unassign_confirm: 'Retirer cette entrée des %count% contenus cochés ? Une nouvelle version est publiée pour chacun.'
+    cancel: 'Annuler'
+    udw_title: 'Choisir les contenus à qui donner cette entrée'
+    done: '%done% contenus modifiés.'
+    skipped: '%skipped% contenus laissés tels quels :'
+    failed: 'La modification n’a pas pu être faite.'
+    previous: 'Précédent'
+    next: 'Suivant'
+    page: 'Page %page% sur %pages%'
+    pages: 'Pages'
+    column:
+        name: 'Nom'
+        type: 'Type de contenu'
+        modified: 'Dernière modification'
+        language: 'Langue'
+
+tree:
+    title: 'Entrées'
+    loading: 'Chargement des entrées…'
+    load_failed: 'Les entrées n’ont pas pu être chargées.'
+    failed: 'La requête a échoué.'
+    empty: 'Cette taxonomie n’a pas encore d’entrée.'
+    search: 'Rechercher une entrée…'
+    search.clear: 'Effacer la recherche'
+    search.none: 'Aucune entrée ne correspond.'
+    language: 'Langue des noms'
+    drag: 'Déplacer « %name% »'
+    open: 'Ouvrir « %name% »'
+    select: 'Sélectionner « %name% »'
+    select_all: 'Tout sélectionner'
+    unselect_all: 'Effacer la sélection'
+    collapse_all: 'Tout replier'
+    resize: 'Redimensionner l’arbre'
+    more: 'Actions sur « %name% »'
+    hidden: 'Masquée'
+    count: '%count% sélectionnées'
+action:
+    add: 'Ajouter une entrée'
+    add_child: 'Ajouter une entrée enfant'
+    edit: 'Modifier'
+    move: 'Déplacer'
+    delete: 'Supprimer'
+    cancel: 'Annuler'
+    confirm_delete: 'Supprimer'
+    confirm_move: 'Déplacer ici'
+move:
+    title: 'Déplacer %count% entrées'
+    title_one: 'Déplacer « %name% »'
+    hint: 'Choisissez l’entrée sous laquelle les placer, ou le premier niveau.'
+    top: 'Premier niveau'
+delete:
+    title: 'Supprimer %count% entrées ?'
+    title_one: 'Supprimer « %name% » ?'
+    text: 'Les entrées sont supprimées avec celles qu’elles contiennent, et retirées de tous les contenus qui les utilisent. Une entrée qui a %limit% entrées ou plus dans sa sous-arborescence n’est pas supprimée d’ici.'
+flash:
+    moved: '%count% entrées déplacées.'
+    deleted: '%count% entrées supprimées.'
+    skipped: '%count% entrées laissées telles quelles : %reasons%'
+picker:
+    select: 'Sélectionner'
+    selected: 'Sélectionnée'
+field:
+    select: 'Choisir des entrées'
+    change: 'Modifier'
+    none: 'Aucune entrée choisie.'
+    remove: 'Retirer « %name% »'
+    dialog: 'Choisir des entrées'
+    dialog_one: 'Choisir une entrée'
+    hint: "Jusqu'à %max% entrées."
+    apply: 'Choisir'
+    add: 'Ajouter une entrée'
+    add_name: 'Nom de la nouvelle entrée'
+    add_create: 'Créer et choisir'
+    add_failed: "L'entrée n'a pas pu être créée."
+    suggest: 'Suggérer'
+    suggest_again: 'Autres suggestions'
+    suggest_title: 'Entrées suggérées'
+    suggest_add: 'Ajouter « %name% »'
+    suggest_add_all: 'Tout ajouter'
+    suggest_reject: 'Pas celle-ci'
+    suggest_none: "Aucune suggestion : écrivez plus de texte dans les champs du contenu d'abord."
+    suggest_failed: 'Les suggestions ne sont pas disponibles.'

@@ -12,8 +12,10 @@ use Ibexa\AdminUi\UniversalDiscovery\Event\ConfigResolveEvent;
 use Ibexa\Contracts\Core\Repository\ContentTypeService;
 use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Core\Repository\Values\Content\Content;
+use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Aggregation;
 use Ibexa\Core\MVC\Symfony\View\ContentValueView;
+use Ibexa\Core\MVC\Symfony\View\LocationValueView;
 use Ibexa\Core\MVC\Symfony\View\View;
 use Ibexa\Core\Repository\Values\ContentType\ContentType;
 use Knp\Menu\MenuFactory;
@@ -24,7 +26,8 @@ use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\IbexaTaxonomies\Search\Solr\TaxonomyEntryKeyMapper;
 use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
 use Masilia\IbexaTaxonomies\Security\TaxonomyTarget;
-use Masilia\IbexaTaxonomies\View\IsEntryContentMatcher;
+use Masilia\IbexaTaxonomies\View\IsTaxonomyLocationMatcher;
+use Masilia\IbexaTaxonomies\View\TaxonomyOfLocation;
 use PHPUnit\Framework\TestCase;
 
 /** The small classes that take part in the admin and in the search without any logic of their own worth a file each. */
@@ -47,22 +50,28 @@ final class AdminHelpersTest extends TestCase
         self::assertTrue((new TaxonomyAccess())->canManage('anything'), 'without a resolver (console, tests) everything is allowed');
     }
 
-    public function testTheMatcherMatchesTheViewOfAnEntryContentOnly(): void
+    public function testTheMatcherMatchesTheFolderOfATaxonomyAndItsEntriesOnly(): void
     {
-        $matcher = new IsEntryContentMatcher(ConfigurationFactory::tags());
-        $view = fn (string $type): View => $this->createMockForIntersectionOfInterfaces([View::class, ContentValueView::class]);
-        $entryView = $view('taxonomy_entry_tags');
-        $entryView->method('getContent')->willReturn(new Content(['contentType' => $this->type('taxonomy_entry_tags')]));
-        $articleView = $view('article');
-        $articleView->method('getContent')->willReturn(new Content(['contentType' => $this->type('article')]));
+        $matcher = new IsTaxonomyLocationMatcher(new TaxonomyOfLocation(ConfigurationFactory::tags()));
+        $view = function (string $type, string $remoteId): View {
+            $view = $this->createMockForIntersectionOfInterfaces([View::class, ContentValueView::class, LocationValueView::class]);
+            $view->method('getContent')->willReturn(new Content(['contentType' => $this->type($type)]));
+            $view->method('getLocation')->willReturn(new Location(['remoteId' => $remoteId]));
 
-        self::assertTrue($matcher->match($entryView));
-        self::assertFalse($matcher->match($articleView));
+            return $view;
+        };
+        $entry = $view('taxonomy_entry_tags', 'any');
+        $folder = $view('folder', 'taxonomy_tags_folder');
+        $article = $view('article', 'article-1');
+
+        self::assertTrue($matcher->match($entry));
+        self::assertTrue($matcher->match($folder));
+        self::assertFalse($matcher->match($article));
         self::assertFalse($matcher->match($this->createStub(View::class)), 'a view of something else than a content');
 
         $matcher->setMatchingConfig(false);
-        self::assertFalse($matcher->match($entryView));
-        self::assertTrue($matcher->match($articleView));
+        self::assertFalse($matcher->match($entry));
+        self::assertTrue($matcher->match($article));
     }
 
     public function testTheKeyMapperGivesTheEntriesInTheOrderOfTheKeys(): void

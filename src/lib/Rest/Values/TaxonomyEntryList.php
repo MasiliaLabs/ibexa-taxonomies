@@ -6,11 +6,18 @@ namespace Masilia\IbexaTaxonomies\Rest\Values;
 
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 
-/** The entries of a taxonomy, for the REST API. @internal */
+/** A list of taxonomy entries for the REST API: where it was read from (its href), and how many there are in all when it is a page. @internal */
 final readonly class TaxonomyEntryList
 {
-    /** @param list<TaxonomyEntry> $entries */
-    public function __construct(public string $taxonomy, public array $entries)
-    {
+    /**
+     * @param list<TaxonomyEntry>  $entries
+     * @param array<string, mixed> $routeParameters
+     */
+    public function __construct(
+        public array $entries,
+        public string $route,
+        public array $routeParameters,
+        public ?int $total = null,
+    ) {
     }
 }

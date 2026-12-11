@@ -21,8 +21,13 @@ final class TaxonomyEntryListVisitor extends ValueObjectVisitor
         $visitor->setHeader('Content-Type', $generator->getMediaType('TaxonomyEntryList'));
         $visitor->setHeader('Accept-Patch', false);
 
-        $generator->startAttribute('href', $this->router->generate(self::ROUTE, ['taxonomy' => $data->taxonomy]));
+        $generator->startAttribute('href', $this->router->generate($data->route, $data->routeParameters));
         $generator->endAttribute('href');
+
+        if ($data->total !== null) {
+            $generator->startValueElement('count', (string) $data->total);
+            $generator->endValueElement('count');
+        }
 
         $generator->startList('TaxonomyEntry');
         foreach ($data->entries as $entry) {

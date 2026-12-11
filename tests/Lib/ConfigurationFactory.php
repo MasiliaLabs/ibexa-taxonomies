@@ -9,12 +9,18 @@ use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Symfony\Component\Config\Definition\Processor;
 
-/** A configuration with one taxonomy, "tags", the way the bundle configuration processes it. */
+/** A configuration with one taxonomy, "tags" (or the ones given), the way the bundle configuration processes it. */
 final class ConfigurationFactory
 {
     public static function tags(): TaxonomyConfiguration
     {
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => 'Tags']]]);
+        return self::with(['tags' => 'Tags']);
+    }
+
+    /** @param array<string, string> $taxonomies the label of each taxonomy by name */
+    public static function with(array $taxonomies): TaxonomyConfiguration
+    {
+        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => $taxonomies]]);
 
         return new TaxonomyConfiguration($processed['taxonomies'], [], new class implements SiteAccessServiceInterface {
             public function exists(string $name): bool

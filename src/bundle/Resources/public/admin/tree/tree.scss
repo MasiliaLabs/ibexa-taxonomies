@@ -1,0 +1,306 @@
+// The look of the taxonomy tree (the left of the folder and the entries) and of the tree of the field: the frame, the rows, the drop line,
+// the bulk bar. No component of the kit is a tree, so these rules are the package's own; colours and sizes are those of the admin.
+@use '@masilia-admin-kit/styles';
+@use '@ibexa-admin-ui/src/bundle/Resources/public/scss/custom' as ibexa;
+@use '@ibexa-admin-ui/src/bundle/Resources/public/scss/functions/calculate.rem' as *;
+
+// The place of the tree in the view, like the one of the native content tree (same look: white column with a shadow).
+.ibexa-content-view .masilia-taxonomy-tree-container {
+    position: relative;
+    top: 0;
+    flex: 0 0 auto;
+    background: ibexa.$ibexa-color-white;
+    color: inherit;
+    box-shadow: calculateRem(4px) calculateRem(22px) calculateRem(47px) 0 rgba(ibexa.$ibexa-color-info, 0.05);
+
+    &__root {
+        position: sticky;
+        top: 0;
+        height: 100%;
+        overflow: auto;
+    }
+}
+
+.masilia-taxonomy-frame {
+    position: relative;
+    box-sizing: border-box;
+    width: calculateRem(320px);
+    min-width: calculateRem(220px);
+    max-width: 100%;
+    padding: calculateRem(8px) calculateRem(8px) calculateRem(16px);
+
+    &__head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: calculateRem(8px);
+        margin-bottom: calculateRem(8px);
+    }
+
+    &__title {
+        margin: 0;
+        font-size: ibexa.$ibexa-text-font-size-large;
+    }
+
+    &__language {
+        width: auto;
+        max-width: 50%;
+    }
+
+    // The edge that is dragged to change the width, kept in a cookie.
+    &__resize {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-end: calculateRem(-3px);
+        width: calculateRem(6px);
+        cursor: col-resize;
+
+        &:hover {
+            background: ibexa.$ibexa-color-primary-200;
+        }
+    }
+}
+
+.masilia-taxonomy-tree {
+    &__tools {
+        display: flex;
+        flex-direction: column;
+        gap: calculateRem(4px);
+        margin-bottom: calculateRem(8px);
+    }
+
+    &__buttons {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: calculateRem(4px);
+    }
+
+    &__bulk {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: calculateRem(8px);
+        margin-bottom: calculateRem(8px);
+        padding: calculateRem(4px) calculateRem(8px);
+        border-radius: calculateRem(4px);
+        background: ibexa.$ibexa-color-primary-100;
+    }
+
+    &__results {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    // The checkboxes show on hover, and all the time once something is checked.
+    .masilia-taxonomy-item__check {
+        opacity: 0;
+    }
+
+    .masilia-taxonomy-row:hover .masilia-taxonomy-item__check,
+    .masilia-taxonomy-item__check:checked,
+    &--selecting .masilia-taxonomy-item__check {
+        opacity: 1;
+    }
+
+    .masilia-taxonomy-item__add {
+        opacity: 0;
+    }
+
+    .masilia-taxonomy-row:hover .masilia-taxonomy-item__add,
+    .masilia-taxonomy-row--focused .masilia-taxonomy-item__add {
+        opacity: 1;
+    }
+}
+
+.masilia-picker {
+    min-width: calculateRem(280px);
+
+    &__search {
+        margin-bottom: calculateRem(8px);
+    }
+
+    &__results {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__control {
+        flex: none;
+        margin-inline: calculateRem(4px);
+    }
+}
+
+.masilia-taxonomy-treebox {
+    position: relative;
+    outline: none;
+
+    &__dropline {
+        height: calculateRem(3px);
+        border-radius: calculateRem(2px);
+        background: ibexa.$ibexa-color-primary;
+        pointer-events: none;
+    }
+}
+
+.masilia-taxonomy-row {
+    display: flex;
+    align-items: center;
+    gap: calculateRem(4px);
+    min-height: calculateRem(36px);
+    border-radius: calculateRem(4px);
+    cursor: default;
+    outline: none;
+
+    &:hover {
+        background: ibexa.$ibexa-color-light-100;
+    }
+
+    &--selected {
+        background: ibexa.$ibexa-color-primary-100;
+    }
+
+    // Where a drop would land under this item (the parent is lit, the line shows the place).
+    &--drop {
+        background: ibexa.$ibexa-color-primary-100;
+        box-shadow: inset 0 0 0 calculateRem(1px) ibexa.$ibexa-color-primary;
+    }
+
+    &--focused {
+        box-shadow: inset 0 0 0 calculateRem(2px) ibexa.$ibexa-color-primary-300;
+    }
+
+    // A hidden entry is greyed: it is kept in the tree so that it can be found, shown again, or moved.
+    &--muted {
+        color: ibexa.$ibexa-color-dark-400;
+    }
+
+    &__controls {
+        display: inline-flex;
+        align-items: center;
+    }
+}
+
+.masilia-taxonomy-item {
+    &__handle,
+    &__toggle {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: calculateRem(24px);
+        height: calculateRem(24px);
+        padding: 0;
+        border: 0;
+        background: none;
+        color: ibexa.$ibexa-color-dark-300;
+    }
+
+    &__handle {
+        cursor: grab;
+    }
+
+    &__toggle {
+        cursor: pointer;
+    }
+
+    &__spacer {
+        flex: none;
+        width: calculateRem(24px);
+    }
+
+    &__name {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+        color: inherit;
+        text-decoration: none;
+
+        &[aria-current='page'] {
+            color: ibexa.$ibexa-color-primary;
+        }
+    }
+
+    &__badges {
+        display: flex;
+        flex: none;
+        gap: calculateRem(4px);
+    }
+}
+
+// The taxonomy field of the content form: chips, the "Select" button and the line that adds an entry.
+.masilia-taxonomy-field {
+    &__chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calculateRem(8px);
+        margin-bottom: calculateRem(8px);
+    }
+
+    &__suggest {
+        margin-top: calculateRem(8px);
+    }
+
+    &__actions,
+    &__add {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: calculateRem(8px);
+    }
+
+    &__add {
+        margin-top: calculateRem(8px);
+
+        input {
+            max-width: calculateRem(320px);
+        }
+    }
+}
+
+.masilia-taxonomy-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: calculateRem(4px);
+    padding: calculateRem(2px) calculateRem(8px);
+    border: calculateRem(1px) solid ibexa.$ibexa-color-light;
+    border-radius: calculateRem(12px);
+    background: ibexa.$ibexa-color-white;
+    font-size: ibexa.$ibexa-text-font-size-medium;
+
+    &__remove {
+        padding: 0 calculateRem(2px);
+        border: 0;
+        background: none;
+        color: ibexa.$ibexa-color-dark-300;
+        cursor: pointer;
+        line-height: 1;
+
+        &:hover {
+            color: ibexa.$ibexa-color-danger;
+        }
+    }
+}
+
+.masilia-taxonomy-chip--suggested {
+    border-style: dashed;
+
+    .masilia-taxonomy-chip__add {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+
+        &:disabled {
+            cursor: default;
+            opacity: 0.5;
+        }
+    }
+}
