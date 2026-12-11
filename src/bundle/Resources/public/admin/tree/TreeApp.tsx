@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 
-import { AdminProviders, Alert, Muted, Spinner } from '@masilia-admin-kit';
+import { AdminProviders, Alert, DropdownField, Muted, Spinner } from '@masilia-admin-kit';
 
 import { createApi } from './api';
 import { TaxonomyTree } from './TaxonomyTree';
@@ -79,9 +79,9 @@ export function TreeApp({ config }: { config: TreeConfig }): React.ReactElement 
                 <div className="masilia-taxonomy-frame__head">
                     <h2 className="masilia-taxonomy-frame__title">{config.label}</h2>
                     {config.languages.length > 1 ? (
-                        <select className="ibexa-input ibexa-input--select form-control masilia-taxonomy-frame__language" aria-label={t('tree.language')} value={language} onChange={(event) => setLanguage(event.target.value)}>
-                            {config.languages.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
-                        </select>
+                        <div className="masilia-taxonomy-frame__language">
+                            <DropdownField label={t('tree.language')} hideLabel value={language} options={config.languages.map((item) => ({ value: item.code, label: item.name }))} onChange={setLanguage} />
+                        </div>
                     ) : null}
                 </div>
                 {body}

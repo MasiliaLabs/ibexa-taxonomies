@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { useTree } from '@headless-tree/react';
 
 import { ConfirmDialog, Dialog, IconSvg, MoreMenu, Muted, PopupMenuItem, SearchInput, Spinner } from '@masilia-admin-kit';
-import { notify } from '@masilia-admin-kit/lib';
+import { buttonClassName, notify } from '@masilia-admin-kit/lib';
 import { Button, Tag } from '@masilia-admin-kit/ids';
 
 import type { Api, ApiResult } from './api';
@@ -150,7 +150,7 @@ export function TaxonomyTree({ api, config, seed, language, expanded }: Taxonomy
             <div className="masilia-taxonomy-tree__tools">
                 <SearchInput value={text} onChange={search} placeholder={t('tree.search')} clearLabel={t('tree.search.clear')} />
                 <span className="masilia-taxonomy-tree__buttons">
-                    {canManage && seed.root.folder !== null ? <a className="btn ibexa-btn ibexa-btn--ghost ibexa-btn--no-text" href={createHref(config, seed.root.folder.locationId, language)} title={t('action.add')} aria-label={t('action.add')}><IconSvg name="create" size="small" /></a> : null}
+                    {canManage && seed.root.folder !== null ? <a className={buttonClassName('ghost', { noText: true })} href={createHref(config, seed.root.folder.locationId, language)} title={t('action.add')} aria-label={t('action.add')}><IconSvg name="create" size="small" /></a> : null}
                     {canManage ? <Button type="tertiary" size="small" onClick={() => tree.setSelectedItems(selected.length === everyone.length ? [] : everyone.map((item) => item.getId()))}>{selected.length === everyone.length && everyone.length > 0 ? t('tree.unselect_all') : t('tree.select_all')}</Button> : null}
                     <Button type="tertiary" size="small" onClick={() => items.forEach((item) => item.isExpanded() && item.collapse())}>{t('tree.collapse_all')}</Button>
                 </span>
@@ -204,7 +204,7 @@ export function TaxonomyTree({ api, config, seed, language, expanded }: Taxonomy
                                     {node.hidden ? <Tag type="warning" size="small">{t('tree.hidden')}</Tag> : null}
                                 </span>
                                 <RowControls>
-                                    {canManage && node.locationId !== null ? <a className="btn ibexa-btn ibexa-btn--ghost ibexa-btn--no-text ibexa-btn--small masilia-taxonomy-item__add" href={createHref(config, node.locationId, language)} title={t('action.add_child')} aria-label={t('action.add_child')}><IconSvg name="create" size="tiny" /></a> : null}
+                                    {canManage && node.locationId !== null ? <a className={buttonClassName('ghost', { noText: true, size: 'small', extra: 'masilia-taxonomy-item__add' })} href={createHref(config, node.locationId, language)} title={t('action.add_child')} aria-label={t('action.add_child')}><IconSvg name="create" size="tiny" /></a> : null}
                                     {actions(node)}
                                 </RowControls>
                             </TreeRowShell>

@@ -32,6 +32,7 @@
     &__head {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         justify-content: space-between;
         gap: calculateRem(8px);
         margin-bottom: calculateRem(8px);
@@ -42,16 +43,21 @@
         font-size: ibexa.$ibexa-text-font-size-large;
     }
 
+    // The language switch is the kit's dropdown: it takes a row of its own under the title, so the name of a language is not cut.
     &__language {
-        width: auto;
-        max-width: 50%;
+        flex: 1 0 100%;
+        min-width: 0;
+
+        .masilia-kit-field {
+            margin: 0;
+        }
     }
 
     // The edge that is dragged to change the width, kept in a cookie.
     &__resize {
         position: absolute;
         inset-block: 0;
-        inset-inline-end: calculateRem(-3px);
+        inset-inline-end: 0;
         width: calculateRem(6px);
         cursor: col-resize;
 

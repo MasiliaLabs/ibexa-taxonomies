@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 
-import { AdminProviders, Dialog, Muted } from '@masilia-admin-kit';
+import { AdminProviders, Dialog, InlineInput, Muted } from '@masilia-admin-kit';
 import { notify } from '@masilia-admin-kit/lib';
 import { Button } from '@masilia-admin-kit/ids';
 
@@ -9,6 +9,7 @@ import { t } from '../tree/messages';
 import { PickerTree } from '../tree/PickerTree';
 import { Portal } from '../tree/Portal';
 import type { NodeDto } from '../tree/types';
+import { gatherText } from './gatherText';
 import { slugify } from '../js/slug.js';
 
 /** What the Twig widget of the field gives the script (data-config). */
@@ -56,40 +57,6 @@ export function writeSelect(select: HTMLSelectElement, entries: readonly Chosen[
     select.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-/** The text of an HTML or XML value (a rich text keeps its markup in the hidden textarea), without the tags. */
-function plain(value: string): string {
-    return value.trim().startsWith('<') ? new DOMParser().parseFromString(value, 'text/html').body.textContent ?? '' : value;
-}
-
-/**
- * What the editor has written so far in the content form: the text fields of the types in `fieldTypes` (`ibexa-field-edit--<type>`), or,
- * when the form marks none, every text input, textarea and rich text of the form but the taxonomy fields themselves.
- */
-export function gatherText(select: HTMLSelectElement, fieldTypes: readonly string[]): string {
-    const scope: ParentNode = select.closest('form') ?? document;
-    const read = (nodes: Iterable<Element>): string[] => {
-        const parts: string[] = [];
-        for (const node of nodes) {
-            if (node.closest('.js-masilia-taxonomy-field') !== null) {
-                continue;
-            }
-            const editable = node instanceof HTMLElement && node.isContentEditable ? node.innerText : null;
-            const value = editable ?? (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement ? plain(node.value) : '');
-            if (value.trim() !== '') {
-                parts.push(value.trim());
-            }
-        }
-
-        return parts;
-    };
-    const fields = [...scope.querySelectorAll('[class*="ibexa-field-edit--"]')].filter((node) => fieldTypes.some((type) => node.classList.contains(`ibexa-field-edit--${type}`)));
-    const inside = (nodes: Element[]): Element[] => nodes.flatMap((node) => [...node.querySelectorAll('input[type="text"], textarea, [contenteditable="true"]')]);
-    const found = read(inside(fields));
-
-    // a rich text is read twice (its editable and its hidden XML): each text once
-    return [...new Set(found.length > 0 ? found : read(scope.querySelectorAll('input[type="text"]:not([name*="token"]), textarea, [contenteditable="true"]')))].join('\n');
-}
-
 /** The language a new entry is named in: the one of the form, else the first of the admin's languages. */
 function languageOf(config: FieldConfig): string {
     const admin = (window as unknown as { Ibexa?: { adminUiConfig?: { languages?: { priority?: string[] } } } }).Ibexa;
@@ -109,7 +76,7 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
     const [adding, setAdding] = useState(false);
     const [name, setName] = useState('');
     const [busy, setBusy] = useState(false);
-    const nameInput = useRef<HTMLInputElement>(null);
+    const addBox = useRef<HTMLDivElement>(null);
     const [suggestions, setSuggestions] = useState<NodeDto[] | null>(null);
     const [suggesting, setSuggesting] = useState(false);
     const turnedDown = useRef<Set<number>>(new Set());
@@ -228,7 +195,7 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
                         <Button type="tertiary" size="small" disabled={suggesting} onClick={() => void suggest()}>{suggestions === null ? t('field.suggest') : t('field.suggest_again')}</Button>
                     ) : null}
                     {config.createUrl !== null && !adding ? (
-                        <Button type="tertiary" size="small" onClick={() => { setAdding(true); window.setTimeout(() => nameInput.current?.focus(), 0); }}>{t('field.add')}</Button>
+                        <Button type="tertiary" size="small" onClick={() => { setAdding(true); window.setTimeout(() => addBox.current?.querySelector('input')?.focus(), 0); }}>{t('field.add')}</Button>
                     ) : null}
                 </div>
             )}
@@ -249,23 +216,18 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
                 </div>
             ) : null}
             {adding ? (
-                <div className="masilia-taxonomy-field__add">
-                    <input
-                        ref={nameInput}
-                        type="text"
-                        className="ibexa-input ibexa-input--text form-control"
-                        value={name}
-                        placeholder={t('field.add_name')}
-                        aria-label={t('field.add_name')}
-                        onChange={(event) => setName(event.target.value)}
-                        // Enter creates the entry: it must not submit the whole content form.
-                        onKeyDown={(event) => {
-                            if (event.key === 'Enter') {
-                                event.preventDefault();
-                                void create();
-                            }
-                        }}
-                    />
+                <div
+                    ref={addBox}
+                    className="masilia-taxonomy-field__add"
+                    // Enter creates the entry: it must not submit the whole content form.
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+                            event.preventDefault();
+                            void create();
+                        }
+                    }}
+                >
+                    <InlineInput value={name} onChange={setName} ariaLabel={t('field.add_name')} placeholder={t('field.add_name')} />
                     <Button type="primary" size="small" disabled={busy || name.trim() === ''} onClick={() => void create()}>{t('field.add_create')}</Button>
                     <Button type="tertiary" size="small" onClick={() => { setAdding(false); setName(''); }}>{t('action.cancel')}</Button>
                 </div>
