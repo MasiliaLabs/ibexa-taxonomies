@@ -1,5 +1,10 @@
 # masilia/ibexa-taxonomies
 
+[![CI](https://github.com/MasiliaLabs/ibexa-taxonomies/actions/workflows/ci.yml/badge.svg)](https://github.com/MasiliaLabs/ibexa-taxonomies/actions/workflows/ci.yml)
+[![Latest version](https://img.shields.io/packagist/v/masilia/ibexa-taxonomies.svg)](https://packagist.org/packages/masilia/ibexa-taxonomies)
+[![PHP](https://img.shields.io/packagist/php-v/masilia/ibexa-taxonomies.svg)](https://packagist.org/packages/masilia/ibexa-taxonomies)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Taxonomies (tags, categories) for Ibexa OSS 5. **An entry is a content item**: one content type per taxonomy (`taxonomy_entry_<name>`, a container), and the hierarchy is the **location tree** under one folder per taxonomy. There is no table of entries: the content tree is the single source of truth, so the content browser, the permissions, the languages and the versions of Ibexa work on entries as on any content. A field type gives the entries to other contents.
 
 - **Entries**: fields `name` (translatable), `identifier` (unique per taxonomy, lower case `[a-z0-9_-]`), optional `description` and `image`. The id of an entry is its content id. A child is a content created under the location of its parent; moving is a native `moveSubtree`. **Siblings are in a manual order** (the location priority; a new entry goes last); `masilia:taxonomies:reorder` sets it once on existing entries, the service has `moveEntryRelativeToSibling`.
@@ -17,10 +22,21 @@ Taxonomies (tags, categories) for Ibexa OSS 5. **An entry is a content item**: o
 - **Commands**: `masilia:taxonomies:install <name> [--label] [--dry-run]` (creates what a taxonomy needs, see *Set up the content*), `masilia:taxonomies:reorder [--taxonomy] [--by-name] [--dry-run]`, `masilia:taxonomies:check [--fix]` (entry contents outside their folder, duplicate identifiers, assignments pointing to missing entries; `--fix` removes the dangling assignments), `masilia:taxonomies:import-from-content` and `masilia:taxonomies:convert-field` (move from tag / category contents and relation lists; both take `--dry-run`).
 - **Assistant** (when `masilia/ibexa-ai` is installed): `taxonomy.list`, `find`, `create_entry`, `move_entry`, `assign`, `assign_many`, `delete_entry`, `suggest`.
 
+## Requirements
+
+- PHP 8.3 or later
+- Ibexa OSS 5.0 (Symfony 7.4)
+- Node.js 24 and Yarn, to build the admin assets with the Ibexa Encore setup of your project, with `@headless-tree/core` and `@headless-tree/react` (`^1.8`) in its `package.json` (the taxonomy tree and the field widget are built on them)
+
+Installed with it by Composer: [`masilia/ibexa-admin-kit`](https://github.com/MasiliaLabs/ibexa-admin-kit) (the React components of the admin).
+
+Optional: `ibexa/graphql` (the root fields), `ibexa/solr` 5.0.4 or later (Solr search; with Solr 9.8+ the suggestions), `mrk-te/ibexa-migration-bundle2` (the Kaliop step), [`masilia/ibexa-ai`](https://github.com/MasiliaLabs/ibexa-ai) 3.1 or later (the assistant capabilities).
+
 ## Install
 
 ```bash
 composer require masilia/ibexa-taxonomies
+yarn add @headless-tree/core @headless-tree/react
 php bin/console doctrine:migrations:migrate
 php bin/console ibexa:encore:compile
 ```
@@ -75,6 +91,8 @@ parameters:
 
 Then run `php bin/console ibexa:reindex`: each entry gets the vector of its names and descriptions (kept in `cache.app` by the hash of the text, so a reindex calls the provider only for new text; a failing call is logged and leaves that entry without a vector). The suggestions come from `POST /api/masilia/taxonomies/tree/<taxonomy>/suggest` (used by the *Suggest* button) and from the assistant capability `taxonomy.suggest`. The query is a `EmbeddingQuery` with the value `Masilia\Contracts\IbexaTaxonomies\Search\EntryEmbedding` and the sort clause `EntrySimilarity` (Ibexa OSS has no concrete embedding query of its own).
 
+**Privacy.** The suggestions send to the embedding provider the names and descriptions of the entries (when the index is built) and the text that the editor has written in the form (when *Suggest* is pressed, or the text of a content for the assistant's `taxonomy.suggest`); nothing else, and nothing leaves the site when no provider is configured.
+
 ## Who may create entries
 
 A user needs the policy `masilia_taxonomy/manage` (limited to the taxonomies it should reach) for the service, the REST API and the "Add an entry" button of the content form, **and** the content policies `read`, `create`, `edit`, `publish`, `remove`/`cleanup` as needed on the section `taxonomies`, as the tree and the forms are the standard ones of Ibexa. The entry picker, the *Content* tab and the suggestions need `masilia_taxonomy/assign` to change what a content holds; the REST and GraphQL reads, the tree API, the assistant's `taxonomy.list` / `taxonomy.find` and the menu apply `masilia_taxonomy/read` with the Taxonomy limitation, and the service itself does not check reads (the front office, Twig and the field views read it as a visitor).
@@ -86,3 +104,29 @@ Native operations that would break a taxonomy are refused for entry contents: co
 ## Layout
 
 `src/contracts` (what other packages use), `src/lib` (services, the read model on locations, persistence, field types), `src/bundle` (Symfony wiring, admin, REST, commands). Entries are read from the repository (never from the search index, which lags behind writes), breadth first, and cached per taxonomy in `cache.app.taggable` with the tag `masilia-taxonomy-tree-<taxonomy>`; the content and location events of entries purge it.
+
+## Tests
+
+```bash
+composer install
+vendor/bin/phpunit
+vendor/bin/phpstan analyse --memory-limit=2G --no-progress
+cd src/bundle/Resources/public/admin && MASILIA_ADMIN_KIT=/path/to/ibexa-admin-kit/src/bundle/Resources/public/admin node --experimental-strip-types --import ./test-hooks/register.mjs --test tree/*.test.ts
+```
+
+## Compatibility
+
+| Package version | PHP | Ibexa |
+| --- | --- | --- |
+| `0.1` | 8.3+ | 5.0 |
+
+## Support, contributing and security
+
+- Questions and bug reports: [GitHub issues](https://github.com/MasiliaLabs/ibexa-taxonomies/issues)
+- Upgrading across a breaking change: [UPGRADE.md](UPGRADE.md)
+- Pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md)
+- Security problems: please follow [SECURITY.md](SECURITY.md) and do not open a public issue
+
+## License
+
+Released under the [MIT license](LICENSE). Copyright © 2026 MasiliaLabs.

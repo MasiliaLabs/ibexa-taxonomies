@@ -4,32 +4,25 @@ All notable changes to `masilia/ibexa-taxonomies` are documented here. The forma
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
+First release: taxonomies (tags, categories) for Ibexa OSS 5.0, with entries that are content items in the native content tree.
+
 ### Added
-- **A taxonomy tree on the left of the folder and entry views** (React, the stack of the admin kit): lazy levels, search in every language, language switch, drag and drop (and keyboard) into an entry or between siblings, bulk move and delete, add child, context menu, hidden entries greyed. Admin `content_view` rule `IsTaxonomyLocationMatcher`; the tabs *Locations*, *Relations* and *Versions* are hidden on entries; the identifier of a new entry is filled from its name.
-- **Manual order** of siblings by location priority (new entries go last), `masilia:taxonomies:reorder`, `TaxonomyServiceInterface::moveEntryRelativeToSibling` with its events, `loadChildren` / `countChildren` paging, `loadEntryByContentId`.
-- The **Content** tab of an entry (replaces *Used by*): paginated, **Assign** and **Unassign** from the tab; settings `admin_ui.contents_limit`, `admin_ui.delete_subtree_size_limit`; per taxonomy `register_main_menu` and `assigned_content_tab`.
-- The **field widget** of the content form: chips, a tree dialog with search, branch limit and `maxEntries`, *Add an entry* inside it.
-- Migrations: a field value can name entries by identifier (`taxonomy` + `identifiers`).
-- Search: the criterion `TaxonomyNoEntries` (legacy and Solr).
-- REST: `PATCH` an entry, children, load by content id, paged lists, bulk delete and bulk move, assignments of a content, assign to / unassign from contents.
-- GraphQL: one root field per taxonomy on `Domain` (`name`, `label`, `count`, `entry`, `entries`).
-- `masilia:taxonomies:install`: creates the group, section, entry type, folder and public read role of a taxonomy.
-- **Suggestions by embeddings** (needs Solr 9.8+): the Solr document of an entry carries the vector of its names and descriptions (`masilia_taxonomy.search.index_embeddings`), `EntryEmbedding` and `EntrySimilarity` (contracts), the endpoint `POST /api/masilia/taxonomies/tree/{taxonomy}/suggest`, the *Suggest* button of the field widget, the assistant capability `taxonomy.suggest`; settings `suggestions.limit` and `suggestions.field_types`.
-- First version: the field type `masilia_taxonomy_entry_assignment` (`maxEntries: 1` for a single choice), the search criteria `TaxonomyEntryId` / `TaxonomySubtree` (legacy and Solr) and the term aggregation, the admin menu and content tab, the policies `masilia_taxonomy/{read,manage,assign}` with the *Taxonomy* limitation, the REST API, GraphQL, the Twig functions, the Kaliop step `taxonomy_entry`, the import and convert commands and the assistant capabilities.
-- `masilia:taxonomies:check [--fix]`.
-- Translations of the policy and limitation labels of the role editor, and the templates the role pages need to show the *Taxonomy* limitation.
+- **Entries are content items**: one container content type per taxonomy (`taxonomy_entry_<name>`: `name`, `identifier`, optional `description` and `image`), and the hierarchy is the location tree under one folder per taxonomy. There is no table of entries: the id of an entry is its content id, and the content browser, the permissions, the languages and the versions of Ibexa work on entries as they do on any content. Siblings are in a **manual order** (the location priority; a new entry goes last): `masilia:taxonomies:reorder`, and `TaxonomyServiceInterface::moveEntryRelativeToSibling` with its events.
+- The **field type** `masilia_taxonomy_entry_assignment` (settings `taxonomy`, `maxEntries`, `rootEntryId`), with assignments stored per version in `masilia_taxonomy_assignments`; in a migration a field value can name entries by identifier (`taxonomy` + `identifiers`).
+- **Search**: the criteria `TaxonomyEntryId`, `TaxonomySubtree` and `TaxonomyNoEntries` (legacy and Solr), and the aggregation `TaxonomyEntryTermAggregation` (Solr only: the legacy engine has no aggregation API).
+- **A taxonomy tree on the left of the folder and entry views** of the admin (React, on `masilia/ibexa-admin-kit`): lazy levels, search in every language, language switch, drag and drop (and keyboard) into an entry or between siblings, bulk move and delete, add child, context menu. The **Content** tab of an entry lists the contents that use it (paginated) and assigns or unassigns them. Entries are created, edited, hidden and sent to the trash with the standard forms and menus of Ibexa.
+- The **field widget** of the content form: chips, a tree dialog with search, the branch limit and `maxEntries`, *Add an entry* inside it.
+- **Suggestions by embeddings** (optional; needs Solr 9.8+ and `ibexa/solr` 5.0.4 or later): the Solr document of an entry carries the vector of its names and descriptions (`masilia_taxonomy.search.index_embeddings`), and a *Suggest* button in the field proposes the entries nearest in meaning to what is written in the form (`POST /api/masilia/taxonomies/tree/<taxonomy>/suggest`). `EntryEmbedding` and `EntrySimilarity` are in the contracts.
+- **Permissions**: the module `masilia_taxonomy` (`read`, `manage`, `assign`) and the limitation *Taxonomy*; reads over REST, GraphQL and the tree API apply it.
+- **REST** (`/api/ibexa/v2/taxonomy/...`): list (paged) and load entries by id, identifier or content id, children, create, update, move, bulk move and bulk delete, and the assignments of a content (assign to and unassign from contents).
+- **GraphQL**: one root field per taxonomy on `Domain` (`name`, `label`, `count`, `entry`, `entries`) and the type of an entry.
+- **Twig** (`masilia_taxonomy_entries`, `masilia_taxonomy_entry`, `masilia_taxonomy_path`), the page of an entry on the sites (`landing`), and the Kaliop step `taxonomy_entry`.
+- **Commands**: `masilia:taxonomies:install` (creates the group, section, entry type, folder and public read role of a taxonomy), `reorder`, `check [--fix]`, `import-from-content` and `convert-field`.
+- **Assistant** (with `masilia/ibexa-ai` 3.1 or later): `taxonomy.list`, `find`, `create_entry`, `move_entry`, `assign`, `assign_many`, `delete_entry` and `suggest`.
+- **Rules kept for you**: copy, a second location, moving an entry out of its taxonomy's folder, and switching the entry type off as container are refused; sending an entry to the trash removes the assignments of its subtree; a hidden entry stays valid on the contents that use it.
+- Translations in English and French, per taxonomy settings `register_main_menu` and `assigned_content_tab`, and the siteaccess settings `admin_ui.contents_limit`, `admin_ui.delete_subtree_size_limit`, `suggestions.limit` and `suggestions.field_types`.
 
-### Changed
-- **Entries are content items** (one container content type per taxonomy, the hierarchy is the location tree under a folder per taxonomy). The table `masilia_taxonomy_entries` is gone; the id of an entry is its content id. Tag and category forms are the standard content forms.
-- `field_mappings` lost `parent`, `icon` and `color`; entries have no icon or color; `contentId` is no more in the value objects, REST and GraphQL (the id is the content id).
-- **The admin works in the standard location view**: the menu items open the taxonomy folder, whose left column is the taxonomy tree of the package; entries are created, edited, hidden and trashed with the standard forms and menus. Sending an entry to the trash is allowed and takes its assignments (and those of its subtree) away.
-- Hidden entries stay valid on the contents that use them (they are marked, not dropped), and the Solr index of the contents that use an entry follows its move, rename, trash and delete without a reindex.
-- Reads over REST, GraphQL and the tree API apply the *Taxonomy* limitation; "Add an entry" honours the branch limit of the field.
-- The aggregation `TaxonomyEntryTermAggregation` is documented as Solr only.
-- The package requires `masilia/ibexa-admin-kit` again (the tree and the widget are built on it).
-- The *Create content* list offers an entry type only below its own taxonomy, and creating an entry content outside the folder of its taxonomy is refused.
-
-### Removed
-- `TaxonomyTreeRoots` (the content tree is no longer rooted on the folders: the taxonomy tree replaces it) and `IsEntryContentMatcher`.
-- `masilia:taxonomies:create-contents` and `remove-orphans` (replaced by `check`), the content synchronizer and the parent form extension.
-- The React page of the taxonomy (table, dialogs, drag and drop) and its admin JSON API except `create` (used by "Add an entry"), the redirect of an entry's view to that page, the bulk-assign dialog (the assistant's `taxonomy.assign_many` and the content form remain), and the requirement of `masilia/ibexa-admin-kit` and `@dnd-kit`.
+[Unreleased]: https://github.com/MasiliaLabs/ibexa-taxonomies/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/MasiliaLabs/ibexa-taxonomies/releases/tag/0.1.0
