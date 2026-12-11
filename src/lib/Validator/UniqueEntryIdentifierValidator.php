@@ -27,7 +27,7 @@ final class UniqueEntryIdentifierValidator extends ConstraintValidator
         }
         $identifier = trim((string) $value->value);
         // Unchanged: the entry being edited has it.
-        if ($identifier === '' || $identifier === trim((string) ($value->field->value ?? ''))) {
+        if ($identifier === '' || $identifier === trim((string) ($value->getField()->value ?? ''))) {
             return;
         }
         if ($this->entries->findByIdentifier($constraint->taxonomy, $identifier) === null) {

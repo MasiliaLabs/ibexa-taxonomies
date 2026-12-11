@@ -72,6 +72,7 @@ final readonly class TaxonomyLimitationType implements Type
         throw new NotImplementedException(__METHOD__);
     }
 
+    /** @return array<string, string> the taxonomies that a limitation can name */
     public function valueSchema(): array
     {
         return array_combine($this->configuration->getTaxonomies(), $this->configuration->getTaxonomies());

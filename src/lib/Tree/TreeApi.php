@@ -65,7 +65,7 @@ final readonly class TreeApi
      *
      * @param list<int> $ids
      *
-     * @return array<string, list<array<string, mixed>>> the children by parent id ("root" for the top level)
+     * @return array<int|string, list<array<string, mixed>>> the children by parent id ("root" for the top level)
      */
     public function subtree(string $taxonomy, array $ids, ?string $language, bool $withHidden): array
     {
@@ -125,15 +125,17 @@ final readonly class TreeApi
     public function describe(array $entries, ?string $language, bool $withHidden): array
     {
         $ancestors = $this->taxonomies->loadEntries(array_values(array_unique(array_merge([], ...array_map(static fn (TaxonomyEntry $entry): array => $entry->path, $entries)))));
-        $nodes = $this->nodes($entries, $language, $withHidden);
-        foreach ($entries as $index => $entry) {
-            $nodes[$index]['path'] = array_values(array_map(
+        $described = [];
+        foreach ($this->nodes($entries, $language, $withHidden) as $index => $node) {
+            $entry = $entries[$index];
+            $node['path'] = array_values(array_map(
                 static fn (int $id): string => isset($ancestors[$id]) ? $ancestors[$id]->getName($language) : (string) $id,
                 array_filter($entry->path, static fn (int $id): bool => $id !== $entry->id),
             ));
+            $described[] = $node;
         }
 
-        return $nodes;
+        return $described;
     }
 
     /**

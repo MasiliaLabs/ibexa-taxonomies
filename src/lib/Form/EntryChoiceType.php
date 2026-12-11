@@ -72,7 +72,7 @@ final class EntryChoiceType extends AbstractType
             $labels = [];
             $hidden = $this->translator->trans('edit_form.hidden', [], 'masilia_ibexa_taxonomies');
             foreach ($options['entries'] as $entry) {
-                $labels[$entry->id] = str_repeat('— ', max(0, $entry->level - 1)).$entry->getName($options['languageCode']).($entry->hidden ? ' ('.$hidden.')' : '');
+                $labels[$entry->id] = str_repeat('— ', $entry->level > 1 ? $entry->level - 1 : 0).$entry->getName($options['languageCode']).($entry->hidden ? ' ('.$hidden.')' : '');
             }
 
             return static fn (int $id): string => $labels[$id] ?? (string) $id;

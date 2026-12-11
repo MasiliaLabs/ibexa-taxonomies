@@ -116,12 +116,13 @@ final class ContentEventsSubscriber implements EventSubscriberInterface
     public function onBeforeDelete(BeforeDeleteContentEvent $event): void
     {
         $info = $event->getContentInfo();
-        if ($this->taxonomyOf($info) === null || $info->mainLocationId === null) {
+        $mainLocationId = $info->mainLocationId;
+        if ($this->taxonomyOf($info) === null || $mainLocationId === null) {
             return;
         }
 
         try {
-            $location = $this->repository->sudo(fn () => $this->locationService->loadLocation((int) $info->mainLocationId));
+            $location = $this->repository->sudo(fn () => $this->locationService->loadLocation($mainLocationId));
         } catch (NotFoundException) {
             return;
         }

@@ -20,6 +20,7 @@ final class TaxonomyLimitationMapper extends MultipleSelectionBasedMapper implem
     {
     }
 
+    /** @return array<string, string> the label of each taxonomy, by name */
     protected function getSelectionChoices(): array
     {
         $choices = [];

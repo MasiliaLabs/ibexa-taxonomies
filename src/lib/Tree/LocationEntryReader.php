@@ -190,7 +190,7 @@ final class LocationEntryReader implements EntryReader
                     $infos[$location->contentId] = $location->getContentInfo();
                 }
             }
-            $contents = $infos === [] ? [] : $this->contentService->loadContentListByContentInfo(array_values($infos), $languages, false);
+            $contents = $infos === [] ? [] : iterator_to_array($this->contentService->loadContentListByContentInfo(array_values($infos), $languages, false));
 
             foreach ($page as $location) {
                 $content = $contents[$location->contentId] ?? null;
