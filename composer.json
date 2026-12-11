@@ -1,21 +1,31 @@
 {
     "name": "masilia/ibexa-taxonomies",
     "description": "Taxonomies for Ibexa OSS 5 (tags, categories): entries as contents in the native content tree, a field type for the assignment, REST, search criteria",
-    "keywords": ["ibexa", "ibexa-5", "symfony-bundle", "taxonomy", "tags", "categories", "field-type"],
+    "keywords": [
+        "ibexa",
+        "ibexa-5",
+        "symfony-bundle",
+        "taxonomy",
+        "tags",
+        "categories",
+        "field-type"
+    ],
     "homepage": "https://github.com/MasiliaLabs/ibexa-taxonomies",
     "license": "MIT",
-    "authors": [{"name": "MasiliaLabs", "homepage": "https://github.com/MasiliaLabs"}],
+    "authors": [
+        {
+            "name": "MasiliaLabs",
+            "homepage": "https://github.com/MasiliaLabs"
+        }
+    ],
     "support": {
         "issues": "https://github.com/MasiliaLabs/ibexa-taxonomies/issues",
         "source": "https://github.com/MasiliaLabs/ibexa-taxonomies",
         "security": "https://github.com/MasiliaLabs/ibexa-taxonomies/security/policy"
     },
     "type": "ibexa-bundle",
-    "repositories": [
-        {"type": "vcs", "url": "https://github.com/MasiliaLabs/ibexa-dev-tools"}
-    ],
     "require": {
-        "php": ">=8.3",
+        "php": "^8.3",
         "doctrine/dbal": "^3.9 || ^4.0",
         "doctrine/doctrine-bundle": "^2.13",
         "doctrine/doctrine-migrations-bundle": "^3.4",
@@ -38,12 +48,15 @@
     },
     "require-dev": {
         "ibexa/graphql": "^5.0",
-        "ibexa/solr": "^5.0",
-        "masilia/ibexa-ai": "^3.0",
-        "masilia/ibexa-dev-tools": "^0.2",
+        "ibexa/solr": "^5.0.4",
+        "masilia/ibexa-ai": "^3.1",
+        "masilia/ibexa-dev-tools": "^1.0",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^11.5",
         "symfony/cache": "^7.4"
+    },
+    "conflict": {
+        "ibexa/solr": "<5.0.4"
     },
     "autoload": {
         "psr-4": {
@@ -53,18 +66,29 @@
         }
     },
     "autoload-dev": {
-        "psr-4": {"Masilia\\IbexaTaxonomies\\Tests\\": "tests/"}
+        "psr-4": {
+            "Masilia\\IbexaTaxonomies\\Tests\\": "tests/"
+        }
     },
     "scripts": {
         "phpunit": "phpunit",
         "phpstan": "phpstan analyse --memory-limit=1G",
-        "test": ["@phpunit", "@phpstan"]
+        "test": [
+            "@phpunit",
+            "@phpstan"
+        ]
     },
-    "config": {"sort-packages": true},
-    "extra": {"branch-alias": {"dev-main": "0.1.x-dev"}},
+    "config": {
+        "sort-packages": true
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
+    },
     "suggest": {
         "mrk-te/ibexa-migration-bundle2": "The migration step type: taxonomy_entry (create, load, update, delete an entry)",
-        "ibexa/solr": "The taxonomy search criteria (TaxonomyEntryId, TaxonomySubtree) also work with the Solr search engine",
+        "ibexa/solr": "The taxonomy search criteria (TaxonomyEntryId, TaxonomySubtree) also work with the Solr search engine; the suggestions by embeddings need Solr 9.8+ and ibexa/solr 5.0.4 or later",
         "masilia/ibexa-ai": "The assistant lists, finds, creates and assigns taxonomy entries (taxonomy.* capabilities)"
     }
 }

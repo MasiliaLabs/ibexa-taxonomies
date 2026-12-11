@@ -88,7 +88,7 @@ final class AdminHelpersTest extends TestCase
 
     public function testTheCreateListLeavesOutTheTypesOfTheEntries(): void
     {
-        $event = new ContentCreateContentTypeChoiceLoaderEvent(['Content' => [$this->type('article'), $this->type('taxonomy_entry_tags')], 'Taxonomy' => [$this->type('taxonomy_entry_tags')]]);
+        $event = new ContentCreateContentTypeChoiceLoaderEvent(['Content' => [$this->type('article'), $this->type('taxonomy_entry_tags')], 'Taxonomy' => [$this->type('taxonomy_entry_tags')]], null);
 
         (new HideEntryTypesSubscriber(ConfigurationFactory::tags(), $this->createStub(ContentTypeService::class), new \Symfony\Component\HttpFoundation\RequestStack()))->hideInList($event);
 
@@ -120,7 +120,7 @@ final class AdminHelpersTest extends TestCase
         $requests = new \Symfony\Component\HttpFoundation\RequestStack();
         $requests->push(\Symfony\Component\HttpFoundation\Request::create('/content/create', 'POST'));
         // On the POST Ibexa builds the form without the target location: the type that was offered must still be a valid choice.
-        $event = new ContentCreateContentTypeChoiceLoaderEvent(['Taxonomy' => [$this->type('taxonomy_entry_tags')]]);
+        $event = new ContentCreateContentTypeChoiceLoaderEvent(['Taxonomy' => [$this->type('taxonomy_entry_tags')]], null);
 
         (new HideEntryTypesSubscriber(ConfigurationFactory::tags(), $this->createStub(ContentTypeService::class), $requests))->hideInList($event);
 
