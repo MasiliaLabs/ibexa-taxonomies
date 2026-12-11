@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useTree } from '@headless-tree/react';
 
-import { ConfirmDialog, Dialog, IconSvg, MoreMenu, Muted, PopupMenuItem, SearchInput, Spinner } from '@masilia-admin-kit';
+import { ConfirmDialog, Dialog, IconSvg, MoreMenu, Muted, PopupMenuItem, RowCheckbox, SearchInput, Spinner } from '@masilia-admin-kit';
 import { buttonClassName, notify } from '@masilia-admin-kit/lib';
 import { Button, Tag } from '@masilia-admin-kit/ids';
 
@@ -195,7 +195,7 @@ export function TaxonomyTree({ api, config, seed, language, expanded }: Taxonomy
                                 ) : <span className="masilia-taxonomy-item__spacer" />}
                                 {canManage ? (
                                     <RowControls>
-                                        <input type="checkbox" className="ibexa-input ibexa-input--checkbox masilia-taxonomy-item__check" checked={item.isSelected()} aria-label={t('tree.select', { name: node.name })} onChange={() => item.toggleSelect()} />
+                                        <RowCheckbox className="masilia-taxonomy-item__check" checked={item.isSelected()} label={t('tree.select', { name: node.name })} onChange={() => item.toggleSelect()} />
                                     </RowControls>
                                 ) : null}
                                 <a className="masilia-taxonomy-item__name" href={viewHref(config, node)} aria-current={node.id === config.current ? 'page' : undefined}>{node.name}</a>

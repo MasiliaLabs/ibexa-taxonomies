@@ -33,7 +33,7 @@
         "ibexa/content-forms": "^5.0.1",
         "ibexa/core": "^5.0",
         "ibexa/rest": "^5.0",
-        "masilia/ibexa-admin-kit": "^1.0",
+        "masilia/ibexa-admin-kit": "^1.1",
         "symfony/cache-contracts": "^3.5",
         "symfony/config": "^7.4",
         "symfony/console": "^7.4",

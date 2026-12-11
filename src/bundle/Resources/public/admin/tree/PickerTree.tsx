@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTree } from '@headless-tree/react';
 
-import { IconSvg, Muted, SearchInput, Spinner } from '@masilia-admin-kit';
+import { IconSvg, Muted, RowCheckbox, RowRadio, SearchInput, Spinner } from '@masilia-admin-kit';
 import { Tag } from '@masilia-admin-kit/ids';
 
 import type { Api } from './api';
@@ -148,14 +148,9 @@ function PickerTreeBody({ api, taxonomy, language, mode, chosen, isDisabled, top
     };
 
     const control = (node: NodeDto): React.ReactElement => (
-        <input
-            type={mode === 'single' ? 'radio' : 'checkbox'}
-            className={`ibexa-input ibexa-input--${mode === 'single' ? 'radio' : 'checkbox'} masilia-picker__control`}
-            checked={isChosen(node)}
-            disabled={isDisabled?.(node) === true}
-            aria-label={t('picker.select')}
-            onChange={() => choose(node)}
-        />
+        mode === 'single'
+            ? <RowRadio className="masilia-picker__control" checked={isChosen(node)} disabled={isDisabled?.(node) === true} label={t('picker.select')} onChange={() => choose(node)} />
+            : <RowCheckbox className="masilia-picker__control" checked={isChosen(node)} disabled={isDisabled?.(node) === true} label={t('picker.select')} onChange={() => choose(node)} />
     );
 
     return (
@@ -178,7 +173,7 @@ function PickerTreeBody({ api, taxonomy, language, mode, chosen, isDisabled, top
                 <>
                     {topLabel !== undefined ? (
                         <div className="masilia-taxonomy-row">
-                            <input type="radio" className="ibexa-input ibexa-input--radio masilia-picker__control" checked={topChosen} aria-label={topLabel} onChange={() => onChoose(null)} />
+                            <RowRadio className="masilia-picker__control" checked={topChosen} label={topLabel} onChange={() => onChoose(null)} />
                             <span className="masilia-taxonomy-item__name">{topLabel}</span>
                         </div>
                     ) : null}
