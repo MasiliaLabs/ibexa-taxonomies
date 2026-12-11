@@ -35,7 +35,7 @@ final class TaxonomyEntryBulkMoveParser extends BaseParser
         }
 
         return [
-            'ids' => array_values(array_map('intval', $data['ids'])),
+            'ids' => array_values(array_map(intval(...), $data['ids'])),
             'parentId' => isset($data['parentId']) ? (int) $data['parentId'] : null,
             'siblingId' => isset($data['siblingId']) ? (int) $data['siblingId'] : null,
             'position' => isset($data['siblingId']) ? $position : null,

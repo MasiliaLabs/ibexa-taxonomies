@@ -33,7 +33,7 @@ final class MasiliaIbexaTaxonomiesExtension extends Extension implements Prepend
                 'admin_group' => [
                     // The folder of a taxonomy and its entries have the taxonomy tree on their left, in place of the content tree.
                     'content_view' => ['full' => ['masilia_taxonomy' => [
-                        'controller' => 'Ibexa\\Bundle\\AdminUi\\Controller\\ContentViewController::locationViewAction',
+                        'controller' => \Ibexa\Bundle\AdminUi\Controller\ContentViewController::class.'::locationViewAction',
                         'template' => '@MasiliaIbexaTaxonomies/themes/admin/taxonomy/location_view.html.twig',
                         'match' => ['@Masilia\\IbexaTaxonomies\\View\\IsTaxonomyLocationMatcher' => true],
                     ]]],

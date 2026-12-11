@@ -33,17 +33,17 @@ use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Core\Repository\Values\Content\VersionInfo;
 use Ibexa\Core\Repository\Values\ContentType\ContentType;
+use Ibexa\Core\Search\Common\BackgroundIndexer;
 use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
-use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryCreateStruct;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Event\ContentEventsSubscriber;
-use Ibexa\Core\Search\Common\BackgroundIndexer;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
 use Masilia\IbexaTaxonomies\Search\EntryReindexer;
 use Masilia\IbexaTaxonomies\Tests\Lib\Tree\ContentFixtures;
 use Masilia\IbexaTaxonomies\Tests\Lib\Tree\InMemoryTree;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Processor;
+use Throwable;
 
 final class ContentEventsSubscriberTest extends TestCase
 {
@@ -121,6 +121,18 @@ final class ContentEventsSubscriberTest extends TestCase
         return new Location(['id' => $id, 'pathString' => $path, 'contentInfo' => $this->info($id, $type)]);
     }
 
+    /** What the subscriber refuses with, or null when it lets the operation through. */
+    private function refusal(callable $operation): ?Throwable
+    {
+        try {
+            $operation();
+        } catch (BadStateException|InvalidArgumentException $refused) {
+            return $refused;
+        }
+
+        return null;
+    }
+
     public function testAnEntryContentCannotBeCopiedOrGivenASecondLocation(): void
     {
         $entry = $this->info(5, self::ENTRY_TYPE);
@@ -131,12 +143,7 @@ final class ContentEventsSubscriberTest extends TestCase
             fn () => $this->subscriber->onBeforeCopySubtree(new BeforeCopySubtreeEvent($this->location(5, self::ENTRY_TYPE, '/1/2/10/5/'), $this->location(3, 99, '/1/3/'))),
             fn () => $this->subscriber->onBeforeCreateLocation(new BeforeCreateLocationEvent($entry, $create)),
         ] as $operation) {
-            try {
-                $operation();
-                self::fail('the operation must be refused');
-            } catch (BadStateException) {
-                self::addToAssertionCount(1);
-            }
+            self::assertInstanceOf(BadStateException::class, $this->refusal($operation), 'the operation must be refused');
         }
     }
 
@@ -146,18 +153,12 @@ final class ContentEventsSubscriberTest extends TestCase
         $at = static fn (int $parent): LocationCreateStruct => new LocationCreateStruct(['parentLocationId' => $parent]);
 
         // The folder itself and an entry below it are fine; an article anywhere is not our business.
-        $this->subscriber->onBeforeCreate(new BeforeCreateContentEvent($struct('taxonomy_entry_tags'), [$at(10)]));
-        $this->subscriber->onBeforeCreate(new BeforeCreateContentEvent($struct('taxonomy_entry_tags'), [$at(11)]));
-        $this->subscriber->onBeforeCreate(new BeforeCreateContentEvent($struct('article'), [$at(3)]));
-        $this->addToAssertionCount(3);
+        self::assertNull($this->refusal(fn () => $this->subscriber->onBeforeCreate(new BeforeCreateContentEvent($struct('taxonomy_entry_tags'), [$at(10)]))));
+        self::assertNull($this->refusal(fn () => $this->subscriber->onBeforeCreate(new BeforeCreateContentEvent($struct('taxonomy_entry_tags'), [$at(11)]))));
+        self::assertNull($this->refusal(fn () => $this->subscriber->onBeforeCreate(new BeforeCreateContentEvent($struct('article'), [$at(3)]))));
 
         foreach ([[$at(3)], []] as $structs) {
-            try {
-                $this->subscriber->onBeforeCreate(new BeforeCreateContentEvent($struct('taxonomy_entry_tags'), $structs));
-                self::fail('an entry outside its folder must be refused');
-            } catch (BadStateException) {
-                self::addToAssertionCount(1);
-            }
+            self::assertInstanceOf(BadStateException::class, $this->refusal(fn () => $this->subscriber->onBeforeCreate(new BeforeCreateContentEvent($struct('taxonomy_entry_tags'), $structs))), 'an entry outside its folder must be refused');
         }
     }
 
@@ -165,20 +166,18 @@ final class ContentEventsSubscriberTest extends TestCase
     {
         $article = $this->info(6, self::OTHER_TYPE);
 
-        $this->subscriber->onBeforeTrash(new BeforeTrashEvent($this->location(6, self::OTHER_TYPE, '/1/2/6/')));
-        $this->subscriber->onBeforeCopy(new BeforeCopyContentEvent($article, new LocationCreateStruct()));
-        $this->subscriber->onBeforeCreateLocation(new BeforeCreateLocationEvent($article, new LocationCreateStruct()));
-        $this->subscriber->onBeforeMove(new BeforeMoveSubtreeEvent($this->location(6, self::OTHER_TYPE, '/1/2/6/'), $this->location(3, 99, '/1/3/')));
-        $this->addToAssertionCount(1);
+        self::assertNull($this->refusal(fn () => $this->subscriber->onBeforeTrash(new BeforeTrashEvent($this->location(6, self::OTHER_TYPE, '/1/2/6/')))));
+        self::assertNull($this->refusal(fn () => $this->subscriber->onBeforeCopy(new BeforeCopyContentEvent($article, new LocationCreateStruct()))));
+        self::assertNull($this->refusal(fn () => $this->subscriber->onBeforeCreateLocation(new BeforeCreateLocationEvent($article, new LocationCreateStruct()))));
+        self::assertNull($this->refusal(fn () => $this->subscriber->onBeforeMove(new BeforeMoveSubtreeEvent($this->location(6, self::OTHER_TYPE, '/1/2/6/'), $this->location(3, 99, '/1/3/')))));
     }
 
     public function testAnEntryMovesInsideItsTaxonomyAndNotOutOfIt(): void
     {
         $entry = $this->location(5, self::ENTRY_TYPE, '/1/2/10/5/');
 
-        $this->subscriber->onBeforeMove(new BeforeMoveSubtreeEvent($entry, $this->location(10, 99, '/1/2/10/')));
-        $this->subscriber->onBeforeMove(new BeforeMoveSubtreeEvent($entry, $this->location(8, self::ENTRY_TYPE, '/1/2/10/8/')));
-        $this->addToAssertionCount(1);
+        self::assertNull($this->refusal(fn () => $this->subscriber->onBeforeMove(new BeforeMoveSubtreeEvent($entry, $this->location(10, 99, '/1/2/10/')))));
+        self::assertNull($this->refusal(fn () => $this->subscriber->onBeforeMove(new BeforeMoveSubtreeEvent($entry, $this->location(8, self::ENTRY_TYPE, '/1/2/10/8/')))));
 
         $this->expectException(BadStateException::class);
         $this->subscriber->onBeforeMove(new BeforeMoveSubtreeEvent($entry, $this->location(3, 99, '/1/3/')));
@@ -195,17 +194,11 @@ final class ContentEventsSubscriberTest extends TestCase
         });
         $publish = fn (int $id) => $this->subscriber->onBeforePublish(new BeforePublishVersionEvent(new VersionInfo(['contentInfo' => $this->info($id, self::ENTRY_TYPE)]), []));
 
-        $publish($taken);
-        $publish(503);
-        $this->addToAssertionCount(1);
+        self::assertNull($this->refusal(fn () => $publish($taken)));
+        self::assertNull($this->refusal(fn () => $publish(503)));
 
         foreach ([501, 502] as $id) {
-            try {
-                $publish($id);
-                self::fail("content $id must be refused");
-            } catch (InvalidArgumentException) {
-                self::addToAssertionCount(1);
-            }
+            self::assertInstanceOf(InvalidArgumentException::class, $this->refusal(fn () => $publish($id)), "content $id must be refused");
         }
     }
 

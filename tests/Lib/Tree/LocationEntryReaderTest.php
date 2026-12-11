@@ -21,9 +21,9 @@ use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Tree\EntryFactory;
 use Masilia\IbexaTaxonomies\Tree\LocationEntryReader;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
+use Symfony\Component\Config\Definition\Processor;
 
 /**
  * The tree read by the reader:

@@ -15,6 +15,7 @@ use Ibexa\Contracts\Core\Repository\SectionService;
 use Ibexa\Contracts\Core\Repository\UserService;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SectionLimitation;
+use InvalidArgumentException;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 
 /**
@@ -26,7 +27,7 @@ use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
  *
  * @internal
  */
-final class TaxonomyInstaller
+final readonly class TaxonomyInstaller
 {
     public const string GROUP = 'Taxonomy';
 
@@ -45,15 +46,15 @@ final class TaxonomyInstaller
     public const string WOULD_CREATE = 'would create';
 
     public function __construct(
-        private readonly TaxonomyConfigurationInterface $configuration,
-        private readonly ContentTypeService $contentTypeService,
-        private readonly ContentService $contentService,
-        private readonly LocationService $locationService,
-        private readonly SectionService $sectionService,
-        private readonly RoleService $roleService,
-        private readonly UserService $userService,
-        private readonly LanguageService $languageService,
-        private readonly Repository $repository,
+        private TaxonomyConfigurationInterface $configuration,
+        private ContentTypeService $contentTypeService,
+        private ContentService $contentService,
+        private LocationService $locationService,
+        private SectionService $sectionService,
+        private RoleService $roleService,
+        private UserService $userService,
+        private LanguageService $languageService,
+        private Repository $repository,
     ) {
     }
 
@@ -66,12 +67,12 @@ final class TaxonomyInstaller
     /**
      * @return array<string, string> the steps, in order, each "exists", "created" or (a dry run) "would create"
      *
-     * @throws \InvalidArgumentException when the name cannot be a taxonomy
+     * @throws InvalidArgumentException when the name cannot be a taxonomy
      */
     public function install(string $taxonomy, string $label, bool $dryRun): array
     {
         if (!self::isValidName($taxonomy)) {
-            throw new \InvalidArgumentException(sprintf('"%s" cannot be the name of a taxonomy: lower case letters, digits and underscores, from a letter, 35 characters at most.', $taxonomy));
+            throw new InvalidArgumentException(sprintf('"%s" cannot be the name of a taxonomy: lower case letters, digits and underscores, from a letter, 35 characters at most.', $taxonomy));
         }
 
         return $this->repository->sudo(fn (): array => $this->steps($taxonomy, $label, $dryRun));

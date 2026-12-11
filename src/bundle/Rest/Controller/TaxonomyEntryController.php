@@ -271,10 +271,10 @@ final class TaxonomyEntryController extends RestController
      */
     private function inTaxonomy(string $taxonomy, array $ids): array
     {
-        $entries = $this->taxonomies->loadEntries(array_values(array_map('intval', $ids)));
+        $entries = $this->taxonomies->loadEntries(array_values(array_map(intval(...), $ids)));
         $inside = [];
         $skipped = [];
-        foreach (array_unique(array_map('intval', $ids)) as $id) {
+        foreach (array_unique(array_map(intval(...), $ids)) as $id) {
             if (!isset($entries[$id])) {
                 $skipped[$id] = sprintf('There is no taxonomy entry %d.', $id);
             } elseif ($entries[$id]->taxonomy !== $taxonomy) {
@@ -297,7 +297,7 @@ final class TaxonomyEntryController extends RestController
         $raw = $request->query->all()['ids'] ?? '';
         $list = \is_array($raw) ? $raw : explode(',', (string) $raw);
 
-        return array_values(array_unique(array_filter(array_map('intval', $list), static fn (int $id): bool => $id > 0)));
+        return array_values(array_unique(array_filter(array_map(intval(...), $list), static fn (int $id): bool => $id > 0)));
     }
 
     /** What the body parser of the media type makes of the request. */

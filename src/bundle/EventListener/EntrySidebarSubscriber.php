@@ -17,9 +17,9 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  *
  * @internal
  */
-final class EntrySidebarSubscriber implements EventSubscriberInterface
+final readonly class EntrySidebarSubscriber implements EventSubscriberInterface
 {
-    public function __construct(private readonly TaxonomyConfigurationInterface $configuration)
+    public function __construct(private TaxonomyConfigurationInterface $configuration)
     {
     }
 

@@ -15,6 +15,7 @@ use Ibexa\Contracts\Solr\FieldMapper\ContentFieldMapper;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
+use Throwable;
 
 /**
  * Puts the vector of the meaning of an entry (its names in every language and its descriptions) in the Solr document of the entry,
@@ -65,7 +66,7 @@ final class EntryEmbeddingFieldMapper extends ContentFieldMapper
 
         try {
             $vector = $this->vectorOf($text);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $this->logger->warning('The embedding of the taxonomy entry {id} was not made: {message}', ['id' => $content->versionInfo->contentInfo->id, 'message' => $e->getMessage()]);
 
             return [];

@@ -12,6 +12,8 @@ use Masilia\Contracts\IbexaTaxonomies\Exception\InvalidTaxonomyEntry;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryCreateStruct;
+use RuntimeException;
+use Throwable;
 
 /** @internal */
 final class TaxonomyCreateEntryCapability extends AbstractCapability
@@ -110,8 +112,8 @@ final class TaxonomyCreateEntryCapability extends AbstractCapability
                     isset($entry['parent_id']) ? (int) $entry['parent_id'] : null,
                 ));
                 $created[] = ['id' => $new->id, 'identifier' => $new->identifier];
-            } catch (\Throwable $e) {
-                if (!$e instanceof InvalidTaxonomyEntry && !$e instanceof \RuntimeException) {
+            } catch (Throwable $e) {
+                if (!$e instanceof InvalidTaxonomyEntry && !$e instanceof RuntimeException) {
                     throw $e;
                 }
                 $failed[] = sprintf('%s: %s', $entry['identifier'] ?? '?', $e->getMessage());

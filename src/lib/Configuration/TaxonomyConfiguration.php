@@ -8,16 +8,16 @@ use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 
 /** @internal */
-final class TaxonomyConfiguration implements TaxonomyConfigurationInterface
+final readonly class TaxonomyConfiguration implements TaxonomyConfigurationInterface
 {
     /**
-     * @param array<string, array{label?: string, register_main_menu?: bool, assigned_content_tab?: bool, content_type?: string, parent_location_remote_id?: string, field_mappings?: array{identifier?: string, name?: string, description?: string, image?: string}}> $taxonomies the settings of each taxonomy, by name
-     * @param array<string, list<string>> $siteaccessMap      the taxonomies of a siteaccess or of a siteaccess group
+     * @param array<string, array{label?: string, register_main_menu?: bool, assigned_content_tab?: bool, content_type?: string, parent_location_remote_id?: string, field_mappings?: array{identifier?: string, name?: string, description?: string, image?: string}}> $taxonomies    the settings of each taxonomy, by name
+     * @param array<string, list<string>>                                                                                                                                                                                                                               $siteaccessMap the taxonomies of a siteaccess or of a siteaccess group
      */
     public function __construct(
-        private readonly array $taxonomies,
-        private readonly array $siteaccessMap,
-        private readonly SiteAccessServiceInterface $siteAccessService,
+        private array $taxonomies,
+        private array $siteaccessMap,
+        private SiteAccessServiceInterface $siteAccessService,
     ) {
     }
 
@@ -35,7 +35,7 @@ final class TaxonomyConfiguration implements TaxonomyConfigurationInterface
 
         $names = [];
         $matched = false;
-        foreach ([$siteAccess->name, ...array_map('strval', $siteAccess->groups)] as $scope) {
+        foreach ([$siteAccess->name, ...array_map(strval(...), $siteAccess->groups)] as $scope) {
             if (isset($this->siteaccessMap[$scope])) {
                 $matched = true;
                 $names = [...$names, ...$this->siteaccessMap[$scope]];

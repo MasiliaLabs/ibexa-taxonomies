@@ -21,6 +21,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Throwable;
 
 /**
  * The page of an entry on the sites (route masilia.ibexa_taxonomies.landing.<taxonomy>, see LandingRouteLoader): the entry, its path and
@@ -59,7 +60,7 @@ final class EntryViewController extends AbstractController
 
         $query = new Query();
         // The contents of the entries themselves are not listed: they carry the entry above them in their parent field.
-        $entryTypes = array_map(fn (string $name): string => $this->configuration->getContentType($name), $this->configuration->getTaxonomies());
+        $entryTypes = array_map($this->configuration->getContentType(...), $this->configuration->getTaxonomies());
         $query->filter = new Criterion\LogicalAnd([
             new TaxonomySubtree($entry->id),
             new Criterion\Visibility(Criterion\Visibility::VISIBLE),
@@ -75,7 +76,7 @@ final class EntryViewController extends AbstractController
         $content = null;
         try {
             $content = $this->contentService->loadContent($entry->id, $languages);
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // Not readable on this site: the page uses the values the entry has.
         }
 
@@ -83,7 +84,7 @@ final class EntryViewController extends AbstractController
         if ($entry->imageContentId !== null) {
             try {
                 $image = $this->contentService->loadContent($entry->imageContentId);
-            } catch (\Throwable) {
+            } catch (Throwable) {
                 // The image content is gone: the page shows without it.
             }
         }

@@ -13,11 +13,11 @@ use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\FormInterface;
 
 /** The settings of the field in the content type editor: which taxonomy, and (several entries) how many at most. @internal */
-final class AssignmentDefinitionFormMapper implements FieldDefinitionFormMapperInterface
+final readonly class AssignmentDefinitionFormMapper implements FieldDefinitionFormMapperInterface
 {
     public function __construct(
-        private readonly TaxonomyConfigurationInterface $configuration,
-        private readonly TaxonomyServiceInterface $taxonomies,
+        private TaxonomyConfigurationInterface $configuration,
+        private TaxonomyServiceInterface $taxonomies,
     ) {
     }
 

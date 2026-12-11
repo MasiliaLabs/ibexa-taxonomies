@@ -18,9 +18,9 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  *
  * @internal
  */
-final class ContentEditValidationSubscriber implements EventSubscriberInterface
+final readonly class ContentEditValidationSubscriber implements EventSubscriberInterface
 {
-    public function __construct(private readonly TaxonomyConfigurationInterface $configuration)
+    public function __construct(private TaxonomyConfigurationInterface $configuration)
     {
     }
 

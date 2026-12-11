@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Masilia\Bundle\IbexaTaxonomies\Command;
 
+use Closure;
 use Ibexa\Contracts\Core\Repository\ContentService;
 use Ibexa\Contracts\Core\Repository\ContentTypeService;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
@@ -136,9 +137,9 @@ final class CheckCommand extends Command
     /**
      * Calls $visit for each location below $parent, depth first; the children of a location for which it returns false are not visited.
      *
-     * @param \Closure(Location): bool $visit
+     * @param Closure(Location): bool $visit
      */
-    private function walk(Location $parent, \Closure $visit): void
+    private function walk(Location $parent, Closure $visit): void
     {
         for ($offset = 0;; $offset += self::PAGE) {
             $page = $this->locationService->loadLocationChildren($parent, $offset, self::PAGE)->locations;

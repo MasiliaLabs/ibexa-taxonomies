@@ -18,9 +18,9 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  *
  * @internal
  */
-final class ContentTypeGuardSubscriber implements EventSubscriberInterface
+final readonly class ContentTypeGuardSubscriber implements EventSubscriberInterface
 {
-    public function __construct(private readonly TaxonomyConfigurationInterface $configuration)
+    public function __construct(private TaxonomyConfigurationInterface $configuration)
     {
     }
 

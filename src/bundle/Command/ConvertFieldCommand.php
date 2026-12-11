@@ -19,6 +19,7 @@ use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Throwable;
 
 /**
  * Fills a taxonomy field from the relation list it replaces: for each published content of a type, the contents of the old field become
@@ -94,7 +95,7 @@ final class ConvertFieldCommand extends Command
                     try {
                         $remoteId = $this->contentService->loadContentInfo($contentId)->remoteId;
                         $entryIds[] = $this->taxonomies->loadEntryByRemoteId(ImportFromContentCommand::entryRemoteId($remoteId))->id;
-                    } catch (\Throwable) {
+                    } catch (Throwable) {
                         // The content is gone, or it was not imported as an entry.
                         ++$missing;
                     }
@@ -133,7 +134,7 @@ final class ConvertFieldCommand extends Command
     private function relatedContentIds(?\Ibexa\Contracts\Core\FieldType\Value $value): array
     {
         if ($value instanceof \Ibexa\Core\FieldType\RelationList\Value) {
-            return array_values(array_map('intval', $value->destinationContentIds));
+            return array_values(array_map(intval(...), $value->destinationContentIds));
         }
         if ($value instanceof \Ibexa\Core\FieldType\Relation\Value && $value->destinationContentId !== null) {
             return [(int) $value->destinationContentId];

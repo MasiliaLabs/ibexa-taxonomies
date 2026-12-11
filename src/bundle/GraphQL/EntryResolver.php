@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Masilia\Bundle\IbexaTaxonomies\GraphQL;
 
+use Ibexa\Contracts\Core\Repository\ContentService;
+use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
-use Ibexa\Contracts\Core\Repository\ContentService;
-use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\IbexaTaxonomies\FieldType\Value;
 use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
@@ -19,16 +19,16 @@ use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
  *
  * @internal
  */
-final class EntryResolver
+final readonly class EntryResolver
 {
     /** The most entries a list gives at once. */
     private const int MAX_LIST = 500;
 
     public function __construct(
-        private readonly TaxonomyServiceInterface $taxonomies,
-        private readonly ContentService $contentService,
-        private readonly TaxonomyConfigurationInterface $configuration,
-        private readonly TaxonomyAccess $access,
+        private TaxonomyServiceInterface $taxonomies,
+        private ContentService $contentService,
+        private TaxonomyConfigurationInterface $configuration,
+        private TaxonomyAccess $access,
     ) {
     }
 

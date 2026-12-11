@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Masilia\Contracts\IbexaTaxonomies\Exception;
 
-final class TaxonomyEntryNotFound extends \RuntimeException
+use RuntimeException;
+
+final class TaxonomyEntryNotFound extends RuntimeException
 {
     public static function withId(int $id): self
     {

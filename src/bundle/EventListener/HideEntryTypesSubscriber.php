@@ -20,12 +20,12 @@ use Symfony\Component\HttpFoundation\RequestStack;
  *
  * @internal
  */
-final class HideEntryTypesSubscriber implements EventSubscriberInterface
+final readonly class HideEntryTypesSubscriber implements EventSubscriberInterface
 {
     public function __construct(
-        private readonly TaxonomyConfigurationInterface $configuration,
-        private readonly ContentTypeService $contentTypeService,
-        private readonly RequestStack $requests,
+        private TaxonomyConfigurationInterface $configuration,
+        private ContentTypeService $contentTypeService,
+        private RequestStack $requests,
     ) {
     }
 

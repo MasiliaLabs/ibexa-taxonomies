@@ -6,7 +6,6 @@ namespace Masilia\IbexaTaxonomies\Form;
 
 use Ibexa\Contracts\ContentForms\Data\Content\FieldData;
 use Ibexa\Contracts\ContentForms\FieldType\FieldValueFormMapperInterface;
-use Masilia\IbexaTaxonomies\FieldType\AssignmentType;
 use Symfony\Component\Form\FormInterface;
 
 /** The field in the content edit form: a choice among the entries of the taxonomy of the field. @internal */

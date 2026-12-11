@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Masilia\Bundle\IbexaTaxonomies\Command;
 
+use LogicException;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\IbexaTaxonomies\Tree\EntryReader;
@@ -59,7 +60,7 @@ final class ReorderCommand extends Command
             $changed = 0;
             $parents = [null, ...array_map(static fn (TaxonomyEntry $entry): int => $entry->id, $this->entries->all($taxonomy, true))];
             foreach ($parents as $parentId) {
-                $siblings = $parentId === null ? $this->entries->roots($taxonomy, true) : $this->entries->children($this->entries->find($parentId) ?? throw new \LogicException('entry vanished'), true);
+                $siblings = $parentId === null ? $this->entries->roots($taxonomy, true) : $this->entries->children($this->entries->find($parentId) ?? throw new LogicException('entry vanished'), true);
                 if ($byName) {
                     usort($siblings, static fn (TaxonomyEntry $a, TaxonomyEntry $b): int => mb_strtolower($a->getName()) <=> mb_strtolower($b->getName()));
                 }

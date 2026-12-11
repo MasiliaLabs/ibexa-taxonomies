@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Masilia\IbexaTaxonomies\Tests\Lib\Tree;
 
+use LogicException;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\IbexaTaxonomies\Tree\EntryReader;
 use Masilia\IbexaTaxonomies\Tree\EntryWriter;
@@ -81,7 +82,7 @@ final class InMemoryTree implements EntryReader, EntryWriter
     public function delete(int $id): void
     {
         $this->calls[] = 'delete '.$id;
-        foreach ($this->subtreeIds($this->find($id) ?? throw new \LogicException('no such entry')) as $gone) {
+        foreach ($this->subtreeIds($this->find($id) ?? throw new LogicException('no such entry')) as $gone) {
             unset($this->rows[$gone]);
         }
     }

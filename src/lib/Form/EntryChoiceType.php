@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Masilia\IbexaTaxonomies\Form;
 
+use Closure;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\MVC\Symfony\Security\Authorization\Attribute;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
@@ -67,7 +68,7 @@ final class EntryChoiceType extends AbstractType
         $resolver->setDefault('disabled', fn (Options $options): bool => !$this->authorization->isGranted(new Attribute('masilia_taxonomy', 'assign')));
         $resolver->setDefault('entries', fn (Options $options): array => $options['taxonomy'] === '' ? [] : array_values(array_filter($this->taxonomies->loadAllEntries($options['taxonomy'], 0, null, true), static fn (TaxonomyEntry $entry): bool => $entry->isWithin($options['rootEntryId']) && !\in_array($entry->id, $options['excluded'], true))));
         $resolver->setDefault('choices', static fn (Options $options): array => array_map(static fn (TaxonomyEntry $entry): int => $entry->id, $options['entries']));
-        $resolver->setDefault('choice_label', function (Options $options): \Closure {
+        $resolver->setDefault('choice_label', function (Options $options): Closure {
             $labels = [];
             $hidden = $this->translator->trans('edit_form.hidden', [], 'masilia_ibexa_taxonomies');
             foreach ($options['entries'] as $entry) {

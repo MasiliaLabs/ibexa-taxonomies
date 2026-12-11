@@ -12,9 +12,9 @@ use Ibexa\Contracts\Core\Repository\PermissionResolver;
  *
  * @internal
  */
-final class TaxonomyAccess
+final readonly class TaxonomyAccess
 {
-    public function __construct(private readonly ?PermissionResolver $permissions = null)
+    public function __construct(private ?PermissionResolver $permissions = null)
     {
     }
 

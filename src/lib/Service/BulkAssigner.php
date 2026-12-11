@@ -9,6 +9,7 @@ use Ibexa\Contracts\Core\Repository\ContentTypeService;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\IbexaTaxonomies\FieldType\AssignmentType;
 use Masilia\IbexaTaxonomies\FieldType\Value;
+use Throwable;
 
 /**
  * Adds an entry to, or takes it off, several contents through a field: a new version of each content is published, as an editor would
@@ -16,11 +17,11 @@ use Masilia\IbexaTaxonomies\FieldType\Value;
  *
  * @internal
  */
-final class BulkAssigner
+final readonly class BulkAssigner
 {
     public function __construct(
-        private readonly ContentService $contentService,
-        private readonly ContentTypeService $contentTypeService,
+        private ContentService $contentService,
+        private ContentTypeService $contentTypeService,
     ) {
     }
 
@@ -39,7 +40,7 @@ final class BulkAssigner
         foreach (array_values(array_unique($contentIds)) as $contentId) {
             try {
                 $type = $this->contentTypeService->loadContentType($this->contentService->loadContentInfo($contentId)->contentTypeId);
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 $skipped[$contentId] = $e->getMessage();
                 continue;
             }
@@ -117,12 +118,12 @@ final class BulkAssigner
                 }
                 $this->contentService->publishVersion($this->contentService->updateContent($draft->versionInfo, $struct)->versionInfo);
                 $done[] = $contentId;
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 // The repository refused (no permission, invalid content, no such content): say so, and go on with the next one.
                 if ($draft !== null) {
                     try {
                         $this->contentService->deleteVersion($draft->versionInfo);
-                    } catch (\Throwable) {
+                    } catch (Throwable) {
                     }
                 }
                 $skipped[$contentId] = $e->getMessage();

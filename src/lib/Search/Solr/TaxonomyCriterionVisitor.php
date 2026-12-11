@@ -6,8 +6,8 @@ namespace Masilia\IbexaTaxonomies\Search\Solr;
 
 use Ibexa\Contracts\Core\Persistence\Content\Type\Handler as ContentTypeHandler;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\CriterionInterface;
-use Ibexa\Contracts\Solr\Query\CriterionVisitor;
 use Ibexa\Contracts\Core\Search\FieldType\BooleanField;
+use Ibexa\Contracts\Solr\Query\CriterionVisitor;
 use Ibexa\Core\Search\Common\FieldNameGenerator;
 use Ibexa\Core\Search\Common\FieldNameResolver;
 use Ibexa\Solr\FieldMapper\ContentTranslationFieldMapper\ContentDocumentEmptyFields;

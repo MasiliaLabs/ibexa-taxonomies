@@ -17,6 +17,7 @@ use Masilia\Contracts\IbexaTaxonomies\Search\SortClause\EntrySimilarity;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\IbexaTaxonomies\Tree\EntryReader;
+use Throwable;
 
 /**
  * The entries of a taxonomy that a text is nearest to in meaning: the vector of the text (the embedding model of the project) is compared
@@ -25,7 +26,7 @@ use Masilia\IbexaTaxonomies\Tree\EntryReader;
  *
  * @internal
  */
-final class EntrySuggester
+final readonly class EntrySuggester
 {
     /** At most this many characters of the text are embedded (the models read about 4 per token). */
     private const int MAX_TEXT = 8000;
@@ -39,14 +40,14 @@ final class EntrySuggester
     private const int MAX_LIMIT = 20;
 
     public function __construct(
-        private readonly TaxonomyConfigurationInterface $configuration,
-        private readonly EntryReader $reader,
-        private readonly EmbeddingProviderResolverInterface $providers,
-        private readonly EmbeddingConfigurationInterface $models,
-        private readonly SearchService $searchService,
-        private readonly ContentTypeService $contentTypeService,
-        private readonly Repository $repository,
-        private readonly ConfigResolverInterface $configResolver,
+        private TaxonomyConfigurationInterface $configuration,
+        private EntryReader $reader,
+        private EmbeddingProviderResolverInterface $providers,
+        private EmbeddingConfigurationInterface $models,
+        private SearchService $searchService,
+        private ContentTypeService $contentTypeService,
+        private Repository $repository,
+        private ConfigResolverInterface $configResolver,
     ) {
     }
 
@@ -57,8 +58,8 @@ final class EntrySuggester
     }
 
     /**
-     * @param list<int> $excludeIds   entries not to suggest (already chosen, or turned down)
-     * @param int       $rootEntryId  only the entries of this branch (the branch limit of the field); 0 for all
+     * @param list<int> $excludeIds  entries not to suggest (already chosen, or turned down)
+     * @param int       $rootEntryId only the entries of this branch (the branch limit of the field); 0 for all
      *
      * @return list<TaxonomyEntry> the nearest first
      *
@@ -92,7 +93,7 @@ final class EntrySuggester
 
         try {
             $result = $this->repository->sudo(fn () => $this->searchService->findContent($query));
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             throw new SuggestionUnavailable('The search engine could not compare the text with the entries (it needs Solr 9.8 and the indexed vectors): '.$e->getMessage(), 0, $e);
         }
 
@@ -125,7 +126,7 @@ final class EntrySuggester
     {
         try {
             return array_values($this->providers->resolve()->getEmbedding($text, $this->models->getDefaultModel()['name'], self::MAX_TOKENS));
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             throw new SuggestionUnavailable('The text could not be turned into a vector: '.$e->getMessage(), 0, $e);
         }
     }

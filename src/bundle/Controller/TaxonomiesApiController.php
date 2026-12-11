@@ -16,6 +16,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Throwable;
 
 /**
  * What the script of the content edit form asks for, as JSON: "Add an entry" under a taxonomy field creates an entry (the rest of the
@@ -116,7 +117,7 @@ final class TaxonomiesApiController extends Controller
         return $clean;
     }
 
-    private function invalid(\Throwable $e): JsonResponse
+    private function invalid(Throwable $e): JsonResponse
     {
         $path = match (true) {
             str_contains($e->getMessage(), 'identifier') => 'identifier',

@@ -11,8 +11,8 @@ namespace Masilia\Contracts\IbexaTaxonomies\Value;
 final readonly class TaxonomyEntry
 {
     /**
-     * @param array<string, string> $names    the name per language code
-     * @param list<int>             $path     the ids of the ancestors, root first (the entry itself excluded)
+     * @param array<string, string> $names        the name per language code
+     * @param list<int>             $path         the ids of the ancestors, root first (the entry itself excluded)
      * @param array<string, string> $descriptions the description per language code (may be empty)
      * @param bool                  $hidden       whether the location is hidden (or below a hidden one): the entry stays valid on the contents that use it, but is not offered
      */

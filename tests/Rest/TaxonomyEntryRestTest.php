@@ -11,12 +11,12 @@ use Ibexa\Contracts\Core\Repository\LocationService;
 use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
+use Ibexa\Contracts\Rest\Exceptions\Parser as ParserException;
+use Ibexa\Contracts\Rest\Input\ParsingDispatcher;
 use Ibexa\Core\Base\Exceptions\BadStateException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
-use Ibexa\Contracts\Rest\Exceptions\Parser as ParserException;
-use Ibexa\Contracts\Rest\Input\ParsingDispatcher;
 use Ibexa\Rest\Input\Dispatcher as InputDispatcher;
 use Masilia\Bundle\IbexaTaxonomies\Rest\Controller\TaxonomyEntryController;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyEntryAssignmentServiceInterface;
@@ -107,6 +107,7 @@ final class TaxonomyEntryRestTest extends TestCase
         $reader->load($created->id);
     }
 
+    #[\PHPUnit\Framework\Attributes\DoesNotPerformAssertions]
     public function testUnknownTaxonomyAndEntryAreNotFound(): void
     {
         foreach ([fn () => $this->controller()->list(Request::create('/'), 'nope'), fn () => $this->controller()->load(999), fn () => $this->controller()->loadByIdentifier('tags', 'missing')] as $call) {
@@ -114,11 +115,11 @@ final class TaxonomyEntryRestTest extends TestCase
                 $call();
                 self::fail('expected NotFoundException');
             } catch (NotFoundException) {
-                $this->addToAssertionCount(1);
             }
         }
     }
 
+    #[\PHPUnit\Framework\Attributes\DoesNotPerformAssertions]
     public function testWithoutThePolicyEveryCallIsRefused(): void
     {
         $denied = $this->controller(granted: false);
@@ -127,7 +128,6 @@ final class TaxonomyEntryRestTest extends TestCase
                 $call();
                 self::fail('expected UnauthorizedException');
             } catch (UnauthorizedException) {
-                $this->addToAssertionCount(1);
             }
         }
     }

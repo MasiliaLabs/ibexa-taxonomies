@@ -13,6 +13,7 @@ use Ibexa\Contracts\Core\Repository\RoleService;
 use Ibexa\Contracts\Core\Repository\SectionService;
 use Ibexa\Contracts\Core\Repository\UserService;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
+use InvalidArgumentException;
 use Masilia\IbexaTaxonomies\Setup\TaxonomyInstaller;
 use PHPUnit\Framework\TestCase;
 
@@ -56,7 +57,7 @@ final class TaxonomyInstallerTest extends TestCase
         $types = $this->createMock(ContentTypeService::class);
         $types->expects(self::never())->method('createContentType');
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         $this->installer(true, $types)->install('Bad Name', 'Bad', false);
     }
 

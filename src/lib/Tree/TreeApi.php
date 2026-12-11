@@ -12,6 +12,8 @@ use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
+use Normalizer;
+use Throwable;
 
 /**
  * What the taxonomy tree of the admin asks for, as plain arrays (the controller turns them into JSON): the nodes of a level, the nodes
@@ -23,17 +25,17 @@ use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
  *
  * @internal
  */
-final class TreeApi
+final readonly class TreeApi
 {
     /** The most results a search gives. */
     public const int SEARCH_LIMIT = 50;
 
     public function __construct(
-        private readonly TaxonomyServiceInterface $taxonomies,
-        private readonly TaxonomyConfigurationInterface $configuration,
-        private readonly ContentService $contentService,
-        private readonly LocationService $locationService,
-        private readonly Repository $repository,
+        private TaxonomyServiceInterface $taxonomies,
+        private TaxonomyConfigurationInterface $configuration,
+        private ContentService $contentService,
+        private LocationService $locationService,
+        private Repository $repository,
     ) {
     }
 
@@ -155,7 +157,7 @@ final class TreeApi
                     $this->taxonomies->moveEntry($entry, $parentId === null ? null : $this->taxonomies->loadEntry($parentId));
                 }
                 $done[] = $id;
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 $skipped[$id] = $e->getMessage();
             }
         }
@@ -195,7 +197,7 @@ final class TreeApi
                 }
                 $this->taxonomies->deleteEntry($entry);
                 $done = [...$done, $id, ...$below];
-            } catch (\Throwable $e) {
+            } catch (Throwable $e) {
                 $skipped[$id] = $e->getMessage();
             }
         }
@@ -268,8 +270,8 @@ final class TreeApi
     /** Lower case without accents: what a search compares. */
     private function fold(string $text): string
     {
-        if (class_exists(\Normalizer::class)) {
-            $decomposed = \Normalizer::normalize($text, \Normalizer::FORM_D);
+        if (class_exists(Normalizer::class)) {
+            $decomposed = Normalizer::normalize($text, Normalizer::FORM_D);
             $text = (string) preg_replace('/\p{Mn}/u', '', \is_string($decomposed) ? $decomposed : $text);
         }
 

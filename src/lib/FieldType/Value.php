@@ -16,7 +16,7 @@ final class Value extends BaseValue
     public function __construct(array $entryIds = [])
     {
         parent::__construct();
-        $this->entryIds = array_values(array_unique(array_map('intval', $entryIds)));
+        $this->entryIds = array_values(array_unique(array_map(intval(...), $entryIds)));
     }
 
     public function __toString(): string

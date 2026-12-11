@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Masilia\Bundle\IbexaTaxonomies\Command;
 
+use InvalidArgumentException;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\IbexaTaxonomies\Setup\TaxonomyInstaller;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -48,7 +49,7 @@ final class InstallCommand extends Command
 
         try {
             $steps = $this->installer->install($taxonomy, $label, $dryRun);
-        } catch (\InvalidArgumentException $e) {
+        } catch (InvalidArgumentException $e) {
             $io->error($e->getMessage());
 
             return Command::INVALID;

@@ -27,13 +27,15 @@ use Masilia\IbexaTaxonomies\Suggestion\SuggestionUnavailable;
 use Masilia\IbexaTaxonomies\Tests\Lib\ConfigurationFactory;
 use Masilia\IbexaTaxonomies\Tree\EntryReader;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use Throwable;
 
 final class EntrySuggesterTest extends TestCase
 {
     private ?EmbeddingQuery $sent = null;
 
     /** @param list<int> $hits content ids the search returns, nearest first */
-    private function suggester(array $hits, bool $on = true, ?\Throwable $searchFails = null): EntrySuggester
+    private function suggester(array $hits, bool $on = true, ?Throwable $searchFails = null): EntrySuggester
     {
         $entries = [];
         foreach ([1 => [0, false, [1]], 2 => [0, false, [1, 2]], 3 => [0, true, [3]], 4 => [2, false, [1, 2, 4]]] as $id => [$parent, $hidden, $path]) {
@@ -127,6 +129,6 @@ final class EntrySuggesterTest extends TestCase
     public function testASearchFailureIsReportedAsUnavailable(): void
     {
         $this->expectException(SuggestionUnavailable::class);
-        $this->suggester([], true, new \RuntimeException('Legacy has no vectors'))->suggest('tags', 'a text');
+        $this->suggester([], true, new RuntimeException('Legacy has no vectors'))->suggest('tags', 'a text');
     }
 }

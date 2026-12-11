@@ -73,7 +73,7 @@ final class TaxonomyAssignCapability extends AbstractCapability
         }
         $taxonomy = (string) ($definition->getFieldSettings()['taxonomy'] ?? '');
         $rootId = (int) ($definition->getFieldSettings()['rootEntryId'] ?? 0);
-        $entries = $this->taxonomies->loadEntries(array_values(array_map('intval', (array) ($arguments['entry_ids'] ?? []))));
+        $entries = $this->taxonomies->loadEntries(array_values(array_map(intval(...), (array) ($arguments['entry_ids'] ?? []))));
         foreach ((array) ($arguments['entry_ids'] ?? []) as $id) {
             if (!isset($entries[(int) $id])) {
                 return sprintf('The entry %d does not exist.', (int) $id);
@@ -91,7 +91,7 @@ final class TaxonomyAssignCapability extends AbstractCapability
 
     public function preview(array $arguments): Preview
     {
-        $entries = $this->taxonomies->loadEntries(array_values(array_map('intval', (array) ($arguments['entry_ids'] ?? []))));
+        $entries = $this->taxonomies->loadEntries(array_values(array_map(intval(...), (array) ($arguments['entry_ids'] ?? []))));
 
         return new Preview(
             sprintf('Set %s of content %d', $arguments['field_identifier'] ?? '?', $arguments['content_id'] ?? 0),
@@ -106,7 +106,7 @@ final class TaxonomyAssignCapability extends AbstractCapability
         $draft = $this->contentService->createContentDraft($info);
         $struct = $this->contentService->newContentUpdateStruct();
         $struct->initialLanguageCode = $info->mainLanguageCode;
-        $ids = array_map('intval', (array) $arguments['entry_ids']);
+        $ids = array_map(intval(...), (array) $arguments['entry_ids']);
         foreach ($draft->versionInfo->languageCodes as $language) {
             $struct->setField((string) $arguments['field_identifier'], $ids, $language);
         }

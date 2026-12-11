@@ -14,6 +14,7 @@ use Masilia\IbexaTaxonomies\Security\Limitation\TaxonomyLimitation;
 use Masilia\IbexaTaxonomies\Security\Limitation\TaxonomyLimitationType;
 use Masilia\IbexaTaxonomies\Security\TaxonomyTarget;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 use Symfony\Component\Config\Definition\Processor;
 
 final class TaxonomyLimitationTypeTest extends TestCase
@@ -39,7 +40,7 @@ final class TaxonomyLimitationTypeTest extends TestCase
 
     public function testAnObjectWithoutTaxonomyIsNotJudged(): void
     {
-        self::assertSame(Type::ACCESS_ABSTAIN, $this->type->evaluate($this->type->buildValue(['tags']), $this->createStub(UserReference::class), new \stdClass()));
+        self::assertSame(Type::ACCESS_ABSTAIN, $this->type->evaluate($this->type->buildValue(['tags']), $this->createStub(UserReference::class), new stdClass()));
     }
 
     public function testOnlyConfiguredTaxonomiesAreValid(): void

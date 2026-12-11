@@ -16,15 +16,15 @@ use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
  *
  * @internal
  */
-final class AssignmentSearchField implements Indexable
+final readonly class AssignmentSearchField implements Indexable
 {
-    public function __construct(private readonly TaxonomyServiceInterface $taxonomies)
+    public function __construct(private TaxonomyServiceInterface $taxonomies)
     {
     }
 
     public function getIndexData(Field $field, FieldDefinition $fieldDefinition): array
     {
-        $ids = \is_array($field->value->externalData) ? array_values(array_map('intval', $field->value->externalData)) : [];
+        $ids = \is_array($field->value->externalData) ? array_values(array_map(intval(...), $field->value->externalData)) : [];
         $entries = $this->taxonomies->loadEntries($ids);
 
         $subtree = [];

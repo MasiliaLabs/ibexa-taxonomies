@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace Masilia\IbexaTaxonomies\Tests\Lib\Tree;
 
+use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
+use Ibexa\Contracts\Core\Repository\Values\Content\Field;
 use Ibexa\Core\FieldType\TextLine\Value as TextLine;
 use Ibexa\Core\Repository\Values\Content\Content;
-use Ibexa\Contracts\Core\Repository\Values\Content\Field;
 use Ibexa\Core\Repository\Values\Content\VersionInfo;
 use Ibexa\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Core\Repository\Values\ContentType\FieldDefinition;
-use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 
 /** Builds real Ibexa value objects (they have no behaviour to fake) for the tests of the entry reader. */
 final class ContentFixtures
 {
     /**
-     * @param array<string, string>                    $names
+     * @param array<string, string>                       $names
      * @param array<string, array<string, string>|string> $fields the text of each field, or the text per language
      */
     public static function content(int $id, string $identifier, array $names, array $fields = [], string $main = 'eng-GB', ?string $remoteId = null): Content

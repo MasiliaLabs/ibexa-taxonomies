@@ -19,9 +19,9 @@ use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
  *
  * @internal
  */
-final class TaxonomyLimitationType implements Type
+final readonly class TaxonomyLimitationType implements Type
 {
-    public function __construct(private readonly TaxonomyConfigurationInterface $configuration)
+    public function __construct(private TaxonomyConfigurationInterface $configuration)
     {
     }
 

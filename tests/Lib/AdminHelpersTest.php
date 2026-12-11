@@ -11,12 +11,12 @@ use Ibexa\AdminUi\Menu\Event\ConfigureMenuEvent;
 use Ibexa\AdminUi\UniversalDiscovery\Event\ConfigResolveEvent;
 use Ibexa\Contracts\Core\Repository\ContentTypeService;
 use Ibexa\Contracts\Core\Repository\PermissionResolver;
-use Ibexa\Core\Repository\Values\Content\Content;
-use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\Content\Query\Aggregation;
 use Ibexa\Core\MVC\Symfony\View\ContentValueView;
 use Ibexa\Core\MVC\Symfony\View\LocationValueView;
 use Ibexa\Core\MVC\Symfony\View\View;
+use Ibexa\Core\Repository\Values\Content\Content;
+use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Core\Repository\Values\ContentType\ContentType;
 use Knp\Menu\MenuFactory;
 use Masilia\Bundle\IbexaTaxonomies\EventListener\EntrySidebarSubscriber;
@@ -82,7 +82,7 @@ final class AdminHelpersTest extends TestCase
 
         $mapped = (new TaxonomyEntryKeyMapper($taxonomies))->map($this->createStub(Aggregation::class), [], ['7', '5', '9']);
 
-        self::assertSame(['7', '5'], array_map('strval', array_keys($mapped)), 'an id that is no entry is left out');
+        self::assertSame(['7', '5'], array_map(strval(...), array_keys($mapped)), 'an id that is no entry is left out');
         self::assertSame(7, $mapped['7']->id);
     }
 
@@ -100,8 +100,8 @@ final class AdminHelpersTest extends TestCase
     public function testUnderATaxonomyTheCreateListOffersTheEntryTypeOnly(): void
     {
         $groups = ['Content' => [$this->type('article'), $this->type('taxonomy_entry_tags')], 'Taxonomy' => [$this->type('taxonomy_entry_tags'), $this->type('taxonomy_entry_categories')]];
-        $entryLocation = new \Ibexa\Core\Repository\Values\Content\Location(['remoteId' => 'a-tag', 'contentInfo' => new \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo(['contentTypeId' => 7])]);
-        $folder = new \Ibexa\Core\Repository\Values\Content\Location(['remoteId' => 'taxonomy_tags_folder']);
+        $entryLocation = new Location(['remoteId' => 'a-tag', 'contentInfo' => new \Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo(['contentTypeId' => 7])]);
+        $folder = new Location(['remoteId' => 'taxonomy_tags_folder']);
         $types = $this->createMock(ContentTypeService::class);
         $types->method('loadContentType')->with(7)->willReturn($this->type('taxonomy_entry_tags'));
 
@@ -117,8 +117,7 @@ final class AdminHelpersTest extends TestCase
 
     public function testTheCreateListIsNotFilteredWhenTheFormIsSubmitted(): void
     {
-        $requests = new \Symfony\Component\HttpFoundation\RequestStack();
-        $requests->push(\Symfony\Component\HttpFoundation\Request::create('/content/create', 'POST'));
+        $requests = new \Symfony\Component\HttpFoundation\RequestStack([\Symfony\Component\HttpFoundation\Request::create('/content/create', 'POST')]);
         // On the POST Ibexa builds the form without the target location: the type that was offered must still be a valid choice.
         $event = new ContentCreateContentTypeChoiceLoaderEvent(['Taxonomy' => [$this->type('taxonomy_entry_tags')]], null);
 

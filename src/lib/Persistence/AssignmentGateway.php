@@ -8,6 +8,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Ibexa\Contracts\Core\FieldType\StorageGatewayInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryAssignment;
+use Throwable;
 
 /**
  * Reads and writes masilia_taxonomy_assignments: which entries a version of a content has, through which field row.
@@ -36,7 +37,7 @@ class AssignmentGateway implements StorageGatewayInterface
     /** @return list<int> the entry ids, in the order they were given */
     public function findEntryIds(int $fieldId, int $versionNo): array
     {
-        return array_map('intval', $this->connection->fetchFirstColumn(
+        return array_map(intval(...), $this->connection->fetchFirstColumn(
             'SELECT entry_id FROM '.self::TABLE.' WHERE field_id = :field AND version_no = :version ORDER BY id',
             ['field' => $fieldId, 'version' => $versionNo],
         ));
@@ -45,7 +46,7 @@ class AssignmentGateway implements StorageGatewayInterface
     /** @return list<int> the ids of the entries that have at least one assignment */
     public function findDistinctEntryIds(): array
     {
-        return array_map('intval', $this->connection->fetchFirstColumn('SELECT DISTINCT entry_id FROM '.self::TABLE.' ORDER BY entry_id'));
+        return array_map(intval(...), $this->connection->fetchFirstColumn('SELECT DISTINCT entry_id FROM '.self::TABLE.' ORDER BY entry_id'));
     }
 
     /** @param list<int> $entryIds */
@@ -63,7 +64,7 @@ class AssignmentGateway implements StorageGatewayInterface
                 ]);
             }
             $this->connection->commit();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $this->connection->rollBack();
 
             throw $e;
@@ -97,7 +98,7 @@ class AssignmentGateway implements StorageGatewayInterface
             return [];
         }
 
-        return array_map('intval', $this->connection->fetchFirstColumn(
+        return array_map(intval(...), $this->connection->fetchFirstColumn(
             'SELECT DISTINCT a.content_id FROM '.self::TABLE.' a INNER JOIN ibexa_content c ON c.id = a.content_id AND c.current_version = a.version_no WHERE a.entry_id IN (:ids) ORDER BY a.content_id',
             ['ids' => $entryIds],
             ['ids' => ArrayParameterType::INTEGER],

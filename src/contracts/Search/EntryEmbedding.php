@@ -14,8 +14,8 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\Embedding;
 final class EntryEmbedding extends Embedding
 {
     /**
-     * @param float[]   $value           the vector of the text, made by the model that indexed the entries
-     * @param list<int> $contentTypeIds  only the entries of these content types (the taxonomy asked for): the nearest ones are chosen among them
+     * @param float[]   $value          the vector of the text, made by the model that indexed the entries
+     * @param list<int> $contentTypeIds only the entries of these content types (the taxonomy asked for): the nearest ones are chosen among them
      */
     public function __construct(array $value, public readonly array $contentTypeIds = [])
     {

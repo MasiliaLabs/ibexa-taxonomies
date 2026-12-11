@@ -25,7 +25,7 @@ final class AssignmentStorage extends GatewayBasedStorage
 
     public function storeFieldData(VersionInfo $versionInfo, Field $field): bool
     {
-        $ids = \is_array($field->value->externalData) ? array_values(array_map('intval', $field->value->externalData)) : [];
+        $ids = \is_array($field->value->externalData) ? array_values(array_map(intval(...), $field->value->externalData)) : [];
         if ($ids === []) {
             $this->assignments->delete($field->id, $versionInfo->versionNo);
 

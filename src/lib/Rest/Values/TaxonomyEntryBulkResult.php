@@ -8,7 +8,7 @@ namespace Masilia\IbexaTaxonomies\Rest\Values;
 final readonly class TaxonomyEntryBulkResult
 {
     /**
-     * @param list<int>        $done
+     * @param list<int>          $done
      * @param array<int, string> $skipped
      */
     public function __construct(public array $done, public array $skipped)

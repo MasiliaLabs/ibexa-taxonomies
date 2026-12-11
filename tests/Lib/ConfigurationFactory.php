@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Masilia\IbexaTaxonomies\Tests\Lib;
 
 use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
+use LogicException;
 use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Symfony\Component\Config\Definition\Processor;
@@ -30,7 +31,7 @@ final class ConfigurationFactory
 
             public function get(string $name): \Ibexa\Core\MVC\Symfony\SiteAccess
             {
-                throw new \LogicException('no siteaccess');
+                throw new LogicException('no siteaccess');
             }
 
             public function getAll(): iterable

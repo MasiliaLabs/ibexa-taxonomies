@@ -61,11 +61,11 @@ final class TaxonomyEntryExecutor extends RepositoryExecutor
             $entry = $this->taxonomies->createEntry(new TaxonomyEntryCreateStruct(
                 $taxonomy,
                 (string) $this->resolveReference($step->dsl['identifier']),
-                array_map('strval', $names),
+                array_map(strval(...), $names),
                 $main,
                 $this->parentId($step, $taxonomy),
                 isset($step->dsl['remote_id']) ? (string) $this->resolveReference($step->dsl['remote_id']) : null,
-                isset($step->dsl['descriptions']) ? array_map('strval', (array) $this->resolveReferencesRecursively($step->dsl['descriptions'])) : [],
+                isset($step->dsl['descriptions']) ? array_map(strval(...), (array) $this->resolveReferencesRecursively($step->dsl['descriptions'])) : [],
                 isset($step->dsl['image_content_id']) ? (int) $this->resolveReference($step->dsl['image_content_id']) : null,
             ));
         } catch (InvalidTaxonomyEntry|TaxonomyEntryNotFound $e) {
@@ -92,8 +92,8 @@ final class TaxonomyEntryExecutor extends RepositoryExecutor
         try {
             $updated = $this->taxonomies->updateEntry($entry, new TaxonomyEntryUpdateStruct(
                 isset($step->dsl['identifier']) ? (string) $this->resolveReference($step->dsl['identifier']) : null,
-                isset($step->dsl['names']) ? array_map('strval', (array) $this->resolveReferencesRecursively($step->dsl['names'])) : null,
-                isset($step->dsl['descriptions']) ? array_map('strval', (array) $this->resolveReferencesRecursively($step->dsl['descriptions'])) : null,
+                isset($step->dsl['names']) ? array_map(strval(...), (array) $this->resolveReferencesRecursively($step->dsl['names'])) : null,
+                isset($step->dsl['descriptions']) ? array_map(strval(...), (array) $this->resolveReferencesRecursively($step->dsl['descriptions'])) : null,
                 isset($step->dsl['image_content_id']) ? (int) $this->resolveReference($step->dsl['image_content_id']) : null,
             ));
             // A move happens when the step says where the entry goes: `parent` (or parent_id), null meaning the top.

@@ -12,9 +12,9 @@ use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
  *
  * @internal
  */
-final class TaxonomyOfLocation
+final readonly class TaxonomyOfLocation
 {
-    public function __construct(private readonly TaxonomyConfigurationInterface $configuration)
+    public function __construct(private TaxonomyConfigurationInterface $configuration)
     {
     }
 

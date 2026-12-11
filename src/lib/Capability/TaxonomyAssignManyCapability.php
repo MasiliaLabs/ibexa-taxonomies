@@ -93,7 +93,7 @@ final class TaxonomyAssignManyCapability extends AbstractCapability
     public function execute(array $arguments): CapabilityResult
     {
         $entry = $this->taxonomies->loadEntry((int) $arguments['entry_id']);
-        $ids = array_values(array_map('intval', (array) $arguments['content_ids']));
+        $ids = array_values(array_map(intval(...), (array) $arguments['content_ids']));
         $result = ($arguments['mode'] ?? 'add') === 'remove'
             ? $this->assignments->unassignFromContents($entry, (string) $arguments['field_identifier'], $ids)
             : $this->assignments->assignToContents($entry, (string) $arguments['field_identifier'], $ids);

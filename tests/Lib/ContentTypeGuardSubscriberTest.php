@@ -11,12 +11,12 @@ use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentTypeUpdateStruct;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinitionUpdateStruct;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
+use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Event\ContentTypeGuardSubscriber;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Config\Definition\Processor;
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 
 final class ContentTypeGuardSubscriberTest extends TestCase
 {
@@ -54,11 +54,11 @@ final class ContentTypeGuardSubscriberTest extends TestCase
         $this->guard->onRemove(new BeforeRemoveFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->field('identifier')));
     }
 
+    #[\PHPUnit\Framework\Attributes\DoesNotPerformAssertions]
     public function testAnotherFieldCanBeRemovedAndAnotherTypeIsLeftAlone(): void
     {
         $this->guard->onRemove(new BeforeRemoveFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->field('description')));
         $this->guard->onRemove(new BeforeRemoveFieldDefinitionEvent($this->draft('article'), $this->field('identifier')));
-        $this->addToAssertionCount(1);
     }
 
     public function testTheIdentifierCannotBeRenamedOrMadeTranslatable(): void
@@ -74,9 +74,9 @@ final class ContentTypeGuardSubscriberTest extends TestCase
         $this->guard->onUpdate(new BeforeUpdateFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->field('identifier'), new FieldDefinitionUpdateStruct(['isTranslatable' => true])));
     }
 
+    #[\PHPUnit\Framework\Attributes\DoesNotPerformAssertions]
     public function testTheDescriptionMayChangeFreely(): void
     {
         $this->guard->onUpdate(new BeforeUpdateFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->field('description'), new FieldDefinitionUpdateStruct(['identifier' => 'summary', 'isRequired' => false])));
-        $this->addToAssertionCount(1);
     }
 }

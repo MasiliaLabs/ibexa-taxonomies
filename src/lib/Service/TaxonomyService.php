@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Masilia\IbexaTaxonomies\Service;
 
+use Ibexa\Contracts\Core\Repository\PermissionResolver;
+use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use Masilia\Contracts\IbexaTaxonomies\Event\AfterCreateEntryEvent;
 use Masilia\Contracts\IbexaTaxonomies\Event\AfterDeleteEntryEvent;
 use Masilia\Contracts\IbexaTaxonomies\Event\AfterMoveEntryEvent;
@@ -23,11 +25,9 @@ use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryCreateStruct;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryUpdateStruct;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
+use Masilia\IbexaTaxonomies\Security\TaxonomyTarget;
 use Masilia\IbexaTaxonomies\Tree\EntryReader;
 use Masilia\IbexaTaxonomies\Tree\EntryWriter;
-use Masilia\IbexaTaxonomies\Security\TaxonomyTarget;
-use Ibexa\Contracts\Core\Repository\PermissionResolver;
-use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -37,15 +37,15 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
  *
  * @internal
  */
-final class TaxonomyService implements TaxonomyServiceInterface
+final readonly class TaxonomyService implements TaxonomyServiceInterface
 {
     public function __construct(
-        private readonly EntryReader $entries,
-        private readonly EntryWriter $writer,
-        private readonly AssignmentGateway $assignments,
-        private readonly TaxonomyConfigurationInterface $configuration,
-        private readonly EventDispatcherInterface $dispatcher,
-        private readonly ?PermissionResolver $permissions = null,
+        private EntryReader $entries,
+        private EntryWriter $writer,
+        private AssignmentGateway $assignments,
+        private TaxonomyConfigurationInterface $configuration,
+        private EventDispatcherInterface $dispatcher,
+        private ?PermissionResolver $permissions = null,
     ) {
     }
 

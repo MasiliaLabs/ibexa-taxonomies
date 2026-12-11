@@ -16,6 +16,7 @@ use Masilia\IbexaTaxonomies\Service\TaxonomyService;
 use Masilia\IbexaTaxonomies\Tests\Lib\ConfigurationFactory;
 use Masilia\IbexaTaxonomies\Tree\TreeApi;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 final class TreeApiTest extends TestCase
@@ -64,7 +65,7 @@ final class TreeApiTest extends TestCase
     {
         $trade = $this->create('trade', 'Trade');
         $secret = $this->create('secret', 'Secret', $trade->id);
-        $tree = new \ReflectionProperty($this->service, 'entries');
+        $tree = new ReflectionProperty($this->service, 'entries');
         $tree->getValue($this->service)->hide($secret->id);
 
         self::assertCount(0, $this->api->children($trade, null, false, 0, null)['nodes']);

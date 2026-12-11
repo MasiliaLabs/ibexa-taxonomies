@@ -16,16 +16,16 @@ interface TaxonomyServiceInterface
     /** … or just after it. */
     public const string MOVE_POSITION_NEXT = 'next';
 
-    /** @throws \Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound */
+    /** @throws Exception\TaxonomyEntryNotFound */
     public function loadEntry(int $id): TaxonomyEntry;
 
     /** The id of an entry is the id of its content: the same as loadEntry. */
     public function loadEntryByContentId(int $contentId): TaxonomyEntry;
 
-    /** @throws \Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound */
+    /** @throws Exception\TaxonomyEntryNotFound */
     public function loadEntryByIdentifier(string $taxonomy, string $identifier): TaxonomyEntry;
 
-    /** @throws \Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound */
+    /** @throws Exception\TaxonomyEntryNotFound */
     public function loadEntryByRemoteId(string $remoteId): TaxonomyEntry;
 
     /** @param list<int> $ids
@@ -59,18 +59,18 @@ interface TaxonomyServiceInterface
     public function getPath(TaxonomyEntry $entry): array;
 
     /**
-     * @throws \Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyNotFound
-     * @throws \Masilia\Contracts\IbexaTaxonomies\Exception\InvalidTaxonomyEntry
+     * @throws Exception\TaxonomyNotFound
+     * @throws Exception\InvalidTaxonomyEntry
      */
     public function createEntry(TaxonomyEntryCreateStruct $struct): TaxonomyEntry;
 
-    /** @throws \Masilia\Contracts\IbexaTaxonomies\Exception\InvalidTaxonomyEntry */
+    /** @throws Exception\InvalidTaxonomyEntry */
     public function updateEntry(TaxonomyEntry $entry, TaxonomyEntryUpdateStruct $struct): TaxonomyEntry;
 
     /**
      * Moves the entry (and what is below) under another entry of the same taxonomy, or to the top when the parent is null.
      *
-     * @throws \Masilia\Contracts\IbexaTaxonomies\Exception\InvalidTaxonomyEntry
+     * @throws Exception\InvalidTaxonomyEntry
      */
     public function moveEntry(TaxonomyEntry $entry, ?TaxonomyEntry $newParent): TaxonomyEntry;
 
@@ -80,7 +80,7 @@ interface TaxonomyServiceInterface
      *
      * @param string $position self::MOVE_POSITION_PREV or self::MOVE_POSITION_NEXT
      *
-     * @throws \Masilia\Contracts\IbexaTaxonomies\Exception\InvalidTaxonomyEntry
+     * @throws Exception\InvalidTaxonomyEntry
      */
     public function moveEntryRelativeToSibling(TaxonomyEntry $entry, TaxonomyEntry $sibling, string $position): TaxonomyEntry;
 

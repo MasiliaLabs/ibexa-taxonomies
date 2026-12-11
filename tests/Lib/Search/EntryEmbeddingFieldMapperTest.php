@@ -21,7 +21,9 @@ use Masilia\IbexaTaxonomies\Search\Solr\EntryEmbeddingFieldMapper;
 use Masilia\IbexaTaxonomies\Tests\Lib\ConfigurationFactory;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
+use Throwable;
 
 final class EntryEmbeddingFieldMapperTest extends TestCase
 {
@@ -37,7 +39,7 @@ final class EntryEmbeddingFieldMapperTest extends TestCase
         return $content;
     }
 
-    private function mapper(bool $on = true, ?\Throwable $failure = null, ?LoggerInterface $logger = null): EntryEmbeddingFieldMapper
+    private function mapper(bool $on = true, ?Throwable $failure = null, ?LoggerInterface $logger = null): EntryEmbeddingFieldMapper
     {
         $types = $this->createStub(ContentTypeHandler::class);
         $types->method('load')->willReturnCallback(static fn (int $id): Type => new Type([
@@ -110,6 +112,6 @@ final class EntryEmbeddingFieldMapperTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('warning');
 
-        self::assertSame([], $this->mapper(true, new \RuntimeException('down'), $logger)->mapFields($this->content('tags', 1, [[10, 'eng-GB', 'Energy']])));
+        self::assertSame([], $this->mapper(true, new RuntimeException('down'), $logger)->mapFields($this->content('tags', 1, [[10, 'eng-GB', 'Energy']])));
     }
 }

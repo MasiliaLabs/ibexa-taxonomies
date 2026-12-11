@@ -17,14 +17,14 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  *
  * @internal
  */
-final class HideEntryTabsSubscriber implements EventSubscriberInterface
+final readonly class HideEntryTabsSubscriber implements EventSubscriberInterface
 {
     /** The tabs left out, by their identifier in the `location-view` group. */
     public const array HIDDEN = ['locations', 'relations', 'versions'];
 
     private const string GROUP = 'location-view';
 
-    public function __construct(private readonly TaxonomyOfLocation $taxonomies)
+    public function __construct(private TaxonomyOfLocation $taxonomies)
     {
     }
 

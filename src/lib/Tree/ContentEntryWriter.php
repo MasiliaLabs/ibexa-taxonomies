@@ -21,7 +21,7 @@ use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
  *
  * @internal
  */
-final class ContentEntryWriter implements EntryWriter
+final readonly class ContentEntryWriter implements EntryWriter
 {
     /** The gap between two priorities: room to put an entry between two others by hand. */
     private const int STEP = 10;
@@ -29,11 +29,11 @@ final class ContentEntryWriter implements EntryWriter
     private const int PAGE = 100;
 
     public function __construct(
-        private readonly TaxonomyConfigurationInterface $configuration,
-        private readonly ContentService $contentService,
-        private readonly ContentTypeService $contentTypeService,
-        private readonly LocationService $locationService,
-        private readonly Repository $repository,
+        private TaxonomyConfigurationInterface $configuration,
+        private ContentService $contentService,
+        private ContentTypeService $contentTypeService,
+        private LocationService $locationService,
+        private Repository $repository,
     ) {
     }
 

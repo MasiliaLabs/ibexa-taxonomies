@@ -14,9 +14,9 @@ use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryCreateStruct;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryUpdateStruct;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
-use Masilia\IbexaTaxonomies\Tests\Lib\Tree\InMemoryTree;
 use Masilia\IbexaTaxonomies\Service\TaxonomyEntryAssignmentService;
 use Masilia\IbexaTaxonomies\Service\TaxonomyService;
+use Masilia\IbexaTaxonomies\Tests\Lib\Tree\InMemoryTree;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 

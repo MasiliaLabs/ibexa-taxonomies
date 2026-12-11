@@ -36,14 +36,14 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  *
  * @internal
  */
-final class EntryTreeCacheSubscriber implements EventSubscriberInterface
+final readonly class EntryTreeCacheSubscriber implements EventSubscriberInterface
 {
     public function __construct(
-        private readonly EntryReader $reader,
-        private readonly TaxonomyConfigurationInterface $configuration,
-        private readonly ContentTypeService $contentTypeService,
-        private readonly Repository $repository,
-        private readonly EntryReindexer $reindexer,
+        private EntryReader $reader,
+        private TaxonomyConfigurationInterface $configuration,
+        private ContentTypeService $contentTypeService,
+        private Repository $repository,
+        private EntryReindexer $reindexer,
     ) {
     }
 

@@ -24,6 +24,6 @@ final class TaxonomyEntryContentsParser extends BaseParser
             throw new ParserException("'contentIds' must be a list of content ids.");
         }
 
-        return array_values(array_unique(array_filter(array_map('intval', $data['contentIds']), static fn (int $id): bool => $id > 0)));
+        return array_values(array_unique(array_filter(array_map(intval(...), $data['contentIds']), static fn (int $id): bool => $id > 0)));
     }
 }

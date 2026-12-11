@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Masilia\Bundle\IbexaTaxonomies\GraphQL;
 
+use Generator;
 use Ibexa\GraphQL\Schema\Builder;
 use Ibexa\GraphQL\Schema\Builder\Input;
 use Ibexa\GraphQL\Schema\Domain\Iterator;
@@ -20,11 +21,11 @@ use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
  *
  * @internal
  */
-final class TaxonomyDomain implements Iterator, Worker
+final readonly class TaxonomyDomain implements Iterator, Worker
 {
     public const string ARGUMENT = 'MasiliaTaxonomy';
 
-    public function __construct(private readonly TaxonomyConfigurationInterface $configuration)
+    public function __construct(private TaxonomyConfigurationInterface $configuration)
     {
     }
 
@@ -33,8 +34,8 @@ final class TaxonomyDomain implements Iterator, Worker
         // The `Domain` type is made by the content iterator of Ibexa; the type of the field is in MasiliaTaxonomy.types.yaml.
     }
 
-    /** @return \Generator<int, array{MasiliaTaxonomy: array{name: string}}> */
-    public function iterate(): \Generator
+    /** @return Generator<int, array{MasiliaTaxonomy: array{name: string}}> */
+    public function iterate(): Generator
     {
         foreach ($this->configuration->getTaxonomies() as $taxonomy) {
             yield [self::ARGUMENT => ['name' => $taxonomy]];

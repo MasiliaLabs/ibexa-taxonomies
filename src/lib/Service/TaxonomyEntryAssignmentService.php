@@ -10,12 +10,12 @@ use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
 use Masilia\IbexaTaxonomies\Tree\EntryReader;
 
 /** @internal */
-final class TaxonomyEntryAssignmentService implements TaxonomyEntryAssignmentServiceInterface
+final readonly class TaxonomyEntryAssignmentService implements TaxonomyEntryAssignmentServiceInterface
 {
     public function __construct(
-        private readonly AssignmentGateway $assignments,
-        private readonly EntryReader $entries,
-        private readonly BulkAssigner $bulk,
+        private AssignmentGateway $assignments,
+        private EntryReader $entries,
+        private BulkAssigner $bulk,
     ) {
     }
 

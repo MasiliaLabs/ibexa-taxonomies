@@ -42,7 +42,7 @@ final class TaxonomyCriterionHandler extends CriterionHandler
             return $this->handleNoEntries($queryBuilder, $criterion);
         }
         \assert($criterion instanceof TaxonomyEntryId);
-        $ids = array_values(array_map('intval', (array) $criterion->value));
+        $ids = array_values(array_map(intval(...), (array) $criterion->value));
 
         $sub = $this->assignments();
 

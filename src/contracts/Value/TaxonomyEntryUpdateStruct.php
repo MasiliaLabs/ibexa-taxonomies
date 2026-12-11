@@ -8,8 +8,8 @@ namespace Masilia\Contracts\IbexaTaxonomies\Value;
 final class TaxonomyEntryUpdateStruct
 {
     /**
-     * @param array<string, string>|null $names        the name per language code: replaces all the names
-     * @param array<string, string>|null $descriptions the description per language code: replaces all the descriptions
+     * @param array<string, string>|null $names          the name per language code: replaces all the names
+     * @param array<string, string>|null $descriptions   the description per language code: replaces all the descriptions
      * @param int|null                   $imageContentId the id of the image content; 0 takes the image off
      */
     public function __construct(

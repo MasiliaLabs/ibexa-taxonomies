@@ -18,13 +18,13 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  *
  * @internal
  */
-final class NewEntryOrderSubscriber implements EventSubscriberInterface
+final readonly class NewEntryOrderSubscriber implements EventSubscriberInterface
 {
     public function __construct(
-        private readonly TaxonomyConfigurationInterface $configuration,
-        private readonly ContentTypeService $contentTypeService,
-        private readonly Repository $repository,
-        private readonly EntryWriter $writer,
+        private TaxonomyConfigurationInterface $configuration,
+        private ContentTypeService $contentTypeService,
+        private Repository $repository,
+        private EntryWriter $writer,
     ) {
     }
 

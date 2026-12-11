@@ -13,15 +13,15 @@ use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
  *
  * @internal
  */
-final class TaxonomyEntryKeyMapper implements TermAggregationKeyMapper
+final readonly class TaxonomyEntryKeyMapper implements TermAggregationKeyMapper
 {
-    public function __construct(private readonly TaxonomyServiceInterface $taxonomies)
+    public function __construct(private TaxonomyServiceInterface $taxonomies)
     {
     }
 
     public function map(Aggregation $aggregation, array $languageFilter, array $keys): array
     {
-        $entries = $this->taxonomies->loadEntries(array_values(array_map('intval', $keys)));
+        $entries = $this->taxonomies->loadEntries(array_values(array_map(intval(...), $keys)));
         $result = [];
         foreach ($keys as $key) {
             foreach ($entries as $entry) {

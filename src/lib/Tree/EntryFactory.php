@@ -15,9 +15,9 @@ use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
  *
  * @internal
  */
-final class EntryFactory
+final readonly class EntryFactory
 {
-    public function __construct(private readonly TaxonomyConfigurationInterface $configuration)
+    public function __construct(private TaxonomyConfigurationInterface $configuration)
     {
     }
 
@@ -57,7 +57,7 @@ final class EntryFactory
             $content->id,
             $taxonomy,
             $identifier,
-            array_map('strval', $content->versionInfo->getNames()),
+            array_map(strval(...), $content->versionInfo->getNames()),
             $content->contentInfo->mainLanguageCode,
             $path === [] ? null : $path[array_key_last($path)],
             \count($path) + 1,

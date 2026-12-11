@@ -17,12 +17,12 @@ use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
  *
  * @internal
  */
-final class EntryReindexer
+final readonly class EntryReindexer
 {
     public function __construct(
-        private readonly AssignmentGateway $assignments,
-        private readonly BackgroundIndexer $indexer,
-        private readonly PersistenceHandler $persistence,
+        private AssignmentGateway $assignments,
+        private BackgroundIndexer $indexer,
+        private PersistenceHandler $persistence,
     ) {
     }
 
