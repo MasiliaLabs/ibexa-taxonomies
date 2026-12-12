@@ -1,9 +1,8 @@
 import { slugify } from './slug.js';
 
 /**
- * The form of a taxonomy entry (marked `data-masilia-entry` by the bundle, with the names of its name field and of its marker field, which holds the identifier): the identifier is filled from
- * the name while the editor has not typed one; an identifier that is already set (an existing entry) is left alone, because changing it
- * changes the address of the entry.
+ * The form of a taxonomy entry (marked `data-masilia-entry` by the bundle, with the names of its name field and of its marker field, which holds the identifier): the identifier follows
+ * the name, on a new entry and on an existing one, until the editor types in it. Changing the identifier of an existing entry changes its address.
  */
 (() => {
     const setup = (form) => {
@@ -26,8 +25,9 @@ import { slugify } from './slug.js';
             return;
         }
 
-        // Typed by the editor (a trusted event; ours are not): from then on the identifier is theirs.
-        let typed = identifier.value !== '';
+        // Typed by the editor (a trusted event; ours are not): from then on the identifier is theirs. On an existing entry it follows the name too
+        // until then (renaming an entry renames its address).
+        let typed = false;
         identifier.addEventListener('input', (event) => {
             if (event.isTrusted) {
                 typed = identifier.value !== '';

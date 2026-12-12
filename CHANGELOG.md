@@ -5,6 +5,7 @@ All notable changes to `masilia/ibexa-taxonomies` are documented here. The forma
 ## [Unreleased]
 
 ### Changed
+- In the content form the identifier follows the name (new and existing entries) until the editor types in it; the parent is shown read-only.
 - The marker field `masilia_taxonomy_entry` now **holds the data of the entry**: its identifier (`data_text`, sortable and searchable) and its parent entry (`data_int`). The separate `identifier` field and `field_mappings.identifier` are gone; the marker is required and not translatable. The location tree stays the truth: the parent is a read-only copy, rewritten on publish and move (the content form edits the identifier only), and `masilia:taxonomies:check` reports (`--fix` repairs) a parent that differs from the tree.
 
 ## [0.1.0] - 2026-12-11
