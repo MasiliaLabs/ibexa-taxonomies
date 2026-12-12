@@ -32,5 +32,9 @@
 {%- block masilia_taxonomy_entry_marker_widget -%}
     <div class="masilia-entry-marker">
         {{- form_row(form.identifier) -}}
+        <div class="ibexa-field-edit ibexa-form-field">
+            <div class="ibexa-field-edit__label-wrapper"><label class="ibexa-label ibexa-field-edit__label">{{ parent_label }}</label></div>
+            <div class="ibexa-field-edit__data"><span class="masilia-entry-marker__parent">{{ parent_path is empty ? no_parent : parent_path|join(' › ') }}</span></div>
+        </div>
     </div>
 {%- endblock -%}

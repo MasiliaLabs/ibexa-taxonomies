@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Masilia\IbexaTaxonomies\Form;
 
 use Masilia\IbexaTaxonomies\FieldType\EntryMarkerValue;
+use Masilia\IbexaTaxonomies\Tree\EntryReader;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormInterface;
+use Symfony\Component\Form\FormView;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -20,6 +23,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 final class EntryMarkerFormType extends AbstractType
 {
     public function __construct(
+        private readonly EntryReader $entries,
         private readonly TranslatorInterface $translator,
     ) {
     }
@@ -34,6 +38,26 @@ final class EntryMarkerFormType extends AbstractType
                 'empty_data' => '',
                 'attr' => ['maxlength' => 190, 'autocomplete' => 'off'],
             ]);
+    }
+
+    /** The parent is shown, not edited: its names from the root down, or nothing at the top level. */
+    public function buildView(FormView $view, FormInterface $form, array $options): void
+    {
+        $data = $form->getData();
+        $parent = $data instanceof EntryMarkerValue && $data->parentId !== null ? $this->entries->find($data->parentId) : null;
+        $names = [];
+        if ($parent !== null) {
+            $ancestors = $this->entries->findMany($parent->path);
+            foreach ($parent->path as $id) {
+                if (isset($ancestors[$id])) {
+                    $names[] = $ancestors[$id]->getName();
+                }
+            }
+            $names[] = $parent->getName();
+        }
+        $view->vars['parent_path'] = $names;
+        $view->vars['parent_label'] = $this->translator->trans('entry_marker.parent', [], 'masilia_ibexa_taxonomies');
+        $view->vars['no_parent'] = $this->translator->trans('entry_marker.no_parent', [], 'masilia_ibexa_taxonomies');
     }
 
     public function configureOptions(OptionsResolver $resolver): void
