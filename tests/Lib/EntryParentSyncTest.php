@@ -19,7 +19,6 @@ use Ibexa\Contracts\Core\Repository\LocationService;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
-use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use Ibexa\Core\Repository\Values\Content\Content;
 use Ibexa\Core\Repository\Values\Content\Location;
@@ -42,8 +41,7 @@ use Symfony\Component\Cache\Adapter\TagAwareAdapter;
 use Symfony\Component\Config\Definition\Processor;
 
 /**
- * The parent that the marker field holds follows the location tree: written after a move and a publish, moved to when the editor changed it
- * in the form, refused when it is not an entry of the taxonomy or is below the entry itself.
+ * The parent that the marker field holds follows the location tree: written after a move and a publish, the tree always wins.
  */
 final class EntryParentSyncTest extends TestCase
 {
@@ -187,7 +185,7 @@ final class EntryParentSyncTest extends TestCase
         self::assertContains(20, $this->reindexed);
     }
 
-    public function testAPublishKeepsTheParentOfTheLocationWhenTheEditorDidNotChangeIt(): void
+    public function testAPublishWritesTheParentOfTheLocation(): void
     {
         $this->stored(20, 100);
         // the entry is below 100 in the tree; the field says the same
@@ -202,16 +200,6 @@ final class EntryParentSyncTest extends TestCase
         self::assertSame(100, $this->parents->find(20));
     }
 
-    public function testAnEditorWhoChangesTheParentInTheFormMovesTheEntry(): void
-    {
-        $this->stored(20, 100);
-        $this->publish($this->content(20, null, true));
-
-        self::assertSame([[20, 1]], $this->moves, 'moved to the folder: the editor chose no parent');
-        self::assertNull($this->parents->find(20));
-        self::assertContains(20, $this->reindexed);
-    }
-
     public function testANewEntryTakesTheParentOfItsLocation(): void
     {
         $this->connection->executeStatement('INSERT INTO ibexa_content (id, current_version) VALUES (30, 1)');
@@ -222,26 +210,5 @@ final class EntryParentSyncTest extends TestCase
 
         self::assertSame([], $this->moves);
         self::assertSame(100, $this->parents->find(30), 'the location of the new entry is below 100');
-    }
-
-    public function testAParentMustBeAnEntryOfTheTaxonomyAndNotBelowTheEntryItself(): void
-    {
-        $root = $this->tree->create('tags', 'root', ['eng-GB' => 'Root'], 'eng-GB', null, [], null, null);
-        $child = $this->tree->create('tags', 'child', ['eng-GB' => 'Child'], 'eng-GB', $root, [], null, null);
-        $before = function (int $id, ?int $parent): void {
-            $content = $this->content($id, $parent, true);
-            $this->loaded[$id] = $content;
-            $this->subscriber->onBeforePublish(new BeforePublishVersionEvent($content->versionInfo, []));
-        };
-
-        foreach ([[$root, $child, 'below itself'], [$root, $root, 'itself'], [$child, 9999, 'not an entry']] as [$id, $parent, $why]) {
-            try {
-                $before($id, $parent);
-                self::fail("a parent that is $why must be refused");
-            } catch (InvalidArgumentException) {
-            }
-        }
-        $before($child, $root);
-        self::assertTrue(true, 'the real parent is fine');
     }
 }

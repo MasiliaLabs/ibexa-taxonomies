@@ -48,9 +48,6 @@ final class ContentEventsSubscriber implements EventSubscriberInterface
     /** @var array<int, list<int>> the entries that go with a content being deleted or trashed, by content id */
     private array $doomed = [];
 
-    /** @var array<int, int|null> what the parent of an entry was before a publish, by content id: a different value after it is an editor's change */
-    private array $previousParents = [];
-
     public function __construct(
         private readonly TaxonomyConfigurationInterface $configuration,
         private readonly EntryReader $entries,
@@ -121,29 +118,9 @@ final class ContentEventsSubscriber implements EventSubscriberInterface
         if ($existing !== null && $existing->id !== $info->id) {
             throw new InvalidArgumentException('content', sprintf('The identifier "%s" is already used in "%s".', $identifier, $taxonomy));
         }
-
-        $parentId = EntryMarkerFields::valueOf($content)->parentId;
-        $this->guardParent($taxonomy, $info->id, $parentId);
-        // A first publish has no location yet: the one the content is created under is the truth, so nothing counts as changed.
-        $this->previousParents[$info->id] = $info->isPublished() ? $this->parents->find($info->id) : $parentId;
     }
 
-    /** A parent is an entry of the same taxonomy, and not the entry itself or one of its descendants. */
-    private function guardParent(string $taxonomy, int $contentId, ?int $parentId): void
-    {
-        if ($parentId === null) {
-            return;
-        }
-        $parent = $this->entries->find($parentId);
-        if ($parent === null || $parent->taxonomy !== $taxonomy) {
-            throw new InvalidArgumentException('content', sprintf('The parent %d is not an entry of "%s".', $parentId, $taxonomy));
-        }
-        if ($parentId === $contentId || \in_array($contentId, $parent->path, true)) {
-            throw new InvalidArgumentException('content', 'An entry cannot be below itself.');
-        }
-    }
-
-    /** After a publish the parent in the marker is the one of the location, unless the editor changed it: then the entry is moved there. */
+    /** After a publish the parent in the marker is the one of the location (the tree is the truth; the form does not edit it). */
     public function onPublish(PublishVersionEvent $event): void
     {
         $info = $event->getContent()->contentInfo;
@@ -151,21 +128,11 @@ final class ContentEventsSubscriber implements EventSubscriberInterface
         if ($taxonomy === null || $info->mainLocationId === null) {
             return;
         }
-        $wanted = EntryMarkerFields::valueOf($event->getContent())->parentId;
-        $changed = \array_key_exists($info->id, $this->previousParents) && $this->previousParents[$info->id] !== $wanted;
-        unset($this->previousParents[$info->id]);
         $mainLocationId = $info->mainLocationId;
 
-        $this->repository->sudo(function () use ($info, $taxonomy, $wanted, $changed, $mainLocationId): void {
+        $this->repository->sudo(function () use ($info, $taxonomy, $mainLocationId): void {
             $location = $this->locationService->loadLocation($mainLocationId);
             $actual = $this->parentEntryOf($taxonomy, $this->locationService->loadLocation($location->parentLocationId));
-            if ($changed && $wanted !== $actual) {
-                $target = $wanted === null
-                    ? $this->locationService->loadLocationByRemoteId($this->configuration->getParentLocationRemoteId($taxonomy))
-                    : $this->locationService->loadLocation((int) $this->contentService->loadContentInfo($wanted)->mainLocationId);
-                $this->locationService->moveSubtree($location, $target);
-                $actual = $wanted;
-            }
             $this->parents->update($info->id, $actual);
         });
         $this->reindexer->reindexContents([$info->id]);

@@ -105,5 +105,3 @@ field:
     suggest_failed: 'The suggestions are not available.'
 entry_marker:
     identifier: 'Identifier'
-    parent: 'Parent'
-    no_parent: '(top level)'
