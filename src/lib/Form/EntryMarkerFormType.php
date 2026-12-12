@@ -36,12 +36,14 @@ final class EntryMarkerFormType extends AbstractType
             ->add('identifier', TextType::class, [
                 'label' => $this->translator->trans('entry_marker.identifier', [], 'masilia_ibexa_taxonomies'),
                 'required' => true,
+                'error_bubbling' => false,
                 'empty_data' => '',
                 'attr' => ['maxlength' => 190, 'autocomplete' => 'off'],
             ])
             ->add('parentId', ChoiceType::class, [
                 'label' => $this->translator->trans('entry_marker.parent', [], 'masilia_ibexa_taxonomies'),
                 'required' => false,
+                'error_bubbling' => false,
                 'choices' => $this->choices((string) $options['taxonomy']),
                 'choice_label' => fn (int $id): string => $this->labels[$id] ?? (string) $id,
                 'placeholder' => $this->translator->trans('entry_marker.no_parent', [], 'masilia_ibexa_taxonomies'),
@@ -53,6 +55,9 @@ final class EntryMarkerFormType extends AbstractType
         $resolver->setDefaults([
             'data_class' => EntryMarkerValue::class,
             'empty_data' => static fn (): EntryMarkerValue => new EntryMarkerValue(),
+            // An error on the identifier or the parent is shown on the field itself: the admin template compares the origin of an error with the field's form, and a child as origin makes it recurse.
+            'error_mapping' => ['identifier' => '.', 'parentId' => '.'],
+            'error_bubbling' => false,
             'taxonomy' => '',
             'languageCode' => null,
         ]);
