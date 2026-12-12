@@ -21,6 +21,7 @@ use Ibexa\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Core\Repository\Values\ContentType\FieldDefinitionCollection;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
+use Masilia\IbexaTaxonomies\FieldType\EntryMarkerValue;
 use Masilia\IbexaTaxonomies\Tests\Lib\ConfigurationFactory;
 use Masilia\IbexaTaxonomies\Tree\ContentEntryWriter;
 use PHPUnit\Framework\TestCase;
@@ -46,14 +47,14 @@ final class ContentEntryWriterTest extends TestCase
 
     protected function setUp(): void
     {
-        // The entry type has a translatable name, a not translatable identifier and a translatable description; no image field.
+        // The entry type has a translatable name, the not translatable marker field (identifier and parent) and a translatable description; no image field.
         $type = new ContentType([
             'id' => 7,
             'identifier' => 'taxonomy_entry_tags',
             'fieldDefinitions' => new FieldDefinitionCollection([
-                new FieldDefinition(['identifier' => 'name', 'isTranslatable' => true]),
-                new FieldDefinition(['identifier' => 'identifier', 'isTranslatable' => false]),
-                new FieldDefinition(['identifier' => 'description', 'isTranslatable' => true]),
+                new FieldDefinition(['identifier' => 'name', 'fieldTypeIdentifier' => 'ibexa_string', 'isTranslatable' => true]),
+                new FieldDefinition(['identifier' => 'taxonomy_entry', 'fieldTypeIdentifier' => 'masilia_taxonomy_entry', 'isTranslatable' => false]),
+                new FieldDefinition(['identifier' => 'description', 'fieldTypeIdentifier' => 'ibexa_text', 'isTranslatable' => true]),
             ]),
         ]);
 
@@ -133,7 +134,7 @@ final class ContentEntryWriterTest extends TestCase
         self::assertSame('remote-x', $this->created->remoteId);
         $fields = $this->fields($this->created);
         self::assertSame(['eng-GB' => 'Solar', 'fre-FR' => 'Solaire'], $fields['name']);
-        self::assertSame(['eng-GB' => 'solar'], $fields['identifier'], 'not translatable: only in the main language');
+        self::assertEquals(['eng-GB' => new EntryMarkerValue('solar', 5)], $fields['taxonomy_entry'], 'the identifier and the parent, in the main language only: not translatable');
         self::assertSame(['eng-GB' => 'Sun'], $fields['description']);
         self::assertArrayNotHasKey('image', $fields, 'the type has no image field');
     }
@@ -151,7 +152,7 @@ final class ContentEntryWriterTest extends TestCase
 
         $fields = $this->fields($this->updated);
         self::assertSame(['eng-GB' => 'Five!'], $fields['name']);
-        self::assertArrayNotHasKey('identifier', $fields);
+        self::assertArrayNotHasKey('taxonomy_entry', $fields);
         self::assertSame(['fre-FR' => 'cinq', 'eng-GB' => ''], $fields['description'], 'the English description is no longer given: it is emptied');
     }
 

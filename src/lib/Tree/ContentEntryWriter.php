@@ -14,6 +14,8 @@ use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Core\FieldType\ImageAsset\Value as ImageAssetValue;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
+use Masilia\IbexaTaxonomies\FieldType\EntryMarkerFields;
+use Masilia\IbexaTaxonomies\FieldType\EntryMarkerValue;
 
 /**
  * Works on the content item of the entries with the repository. The service has checked masilia_taxonomy/manage, so the content
@@ -50,7 +52,7 @@ final readonly class ContentEntryWriter implements EntryWriter
             foreach ($names as $language => $name) {
                 $this->setField($struct, $type, $mapping['name'], $name, $language, $mainLanguage);
             }
-            $this->setField($struct, $type, $mapping['identifier'], $identifier, $mainLanguage, $mainLanguage);
+            $this->setMarker($struct, $type, new EntryMarkerValue($identifier, $parentId));
             $this->apply($struct, $type, $mapping, $mainLanguage, $descriptions, $imageContentId);
 
             $parent = $this->parentLocation($taxonomy, $parentId);
@@ -71,7 +73,7 @@ final readonly class ContentEntryWriter implements EntryWriter
             $struct->initialLanguageCode = $entry->mainLanguageCode;
 
             if ($identifier !== null) {
-                $this->setField($struct, $type, $mapping['identifier'], $identifier, $entry->mainLanguageCode, $entry->mainLanguageCode);
+                $this->setMarker($struct, $type, new EntryMarkerValue($identifier, $entry->parentId));
             }
             foreach ($names ?? [] as $language => $name) {
                 $this->setField($struct, $type, $mapping['name'], $name, $language, $entry->mainLanguageCode);
@@ -193,6 +195,15 @@ final readonly class ContentEntryWriter implements EntryWriter
         }
         if ($imageContentId !== null) {
             $this->setField($struct, $type, $mapping['image'], new ImageAssetValue($imageContentId > 0 ? $imageContentId : null), $mainLanguage, $mainLanguage);
+        }
+    }
+
+    /** Puts the identifier and the parent of the entry in the marker field of its type (not translatable: the same in every language). */
+    private function setMarker(ContentStruct $struct, ContentType $type, EntryMarkerValue $value): void
+    {
+        $field = EntryMarkerFields::fieldIdentifier($type);
+        if ($field !== null) {
+            $struct->setField($field, $value);
         }
     }
 

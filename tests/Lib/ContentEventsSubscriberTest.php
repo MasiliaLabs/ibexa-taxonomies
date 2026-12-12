@@ -108,12 +108,12 @@ final class ContentEventsSubscriberTest extends TestCase
         $persistence = $this->createStub(PersistenceHandler::class);
         $persistence->method('contentHandler')->willReturn($contentHandler);
         $reindexer = new EntryReindexer(new AssignmentGateway($this->connection), $indexer, $persistence);
-        $this->subscriber = new ContentEventsSubscriber($configuration, $this->tree, new AssignmentGateway($this->connection), $this->contents, $types, $locations, $repository, $reindexer);
+        $this->subscriber = new ContentEventsSubscriber($configuration, $this->tree, new AssignmentGateway($this->connection), $this->contents, $types, $locations, $repository, $reindexer, EntryParentSyncTest::gateway($this->connection));
     }
 
     private function info(int $id, int $type): ContentInfo
     {
-        return new ContentInfo(['id' => $id, 'contentTypeId' => $type, 'mainLocationId' => $id]);
+        return new ContentInfo(['id' => $id, 'contentTypeId' => $type, 'mainLocationId' => $id, 'status' => ContentInfo::STATUS_PUBLISHED]);
     }
 
     private function location(int $id, int $type, string $path): Location

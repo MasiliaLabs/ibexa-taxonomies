@@ -12,7 +12,10 @@ use Ibexa\Contracts\Core\Repository\LocationService;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
+use Masilia\IbexaTaxonomies\FieldType\EntryMarkerFields;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
+use Masilia\IbexaTaxonomies\Persistence\EntryParentGateway;
+use Masilia\IbexaTaxonomies\Search\EntryReindexer;
 use Masilia\IbexaTaxonomies\Tree\EntryTypeResolver;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -24,12 +27,13 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 /**
  * Checks that the contents under the folder of each taxonomy are the entries a taxonomy needs: only contents of its entry type, each
  * with an identifier that no other entry has, each with one location; and that no assignment points to something that is not an entry
- * of a taxonomy. Read through the location tree and the repository, not the search index. With --fix it removes the assignments that
- * point to nothing (the only thing that is safe to change by itself: the rest is for an editor to decide).
+ * of a taxonomy; and that the parent that the marker field of an entry holds is the one the location tree says. Read through the location
+ * tree and the repository, not the search index. With --fix it removes the assignments that point to nothing and rewrites a parent that is
+ * not the one of the tree (the tree is the truth); the rest is for an editor to decide.
  *
  * @internal
  */
-#[AsCommand(name: 'masilia:taxonomies:check', description: 'Checks the contents of the taxonomy folders and the assignments, lists what is wrong (--fix removes dangling assignments)')]
+#[AsCommand(name: 'masilia:taxonomies:check', description: 'Checks the contents of the taxonomy folders, the parents of the entries and the assignments, lists what is wrong (--fix removes dangling assignments and rewrites wrong parents)')]
 final class CheckCommand extends Command
 {
     private const int PAGE = 200;
@@ -38,6 +42,8 @@ final class CheckCommand extends Command
         private readonly TaxonomyConfigurationInterface $configuration,
         private readonly EntryTypeResolver $entryTypes,
         private readonly AssignmentGateway $assignments,
+        private readonly EntryParentGateway $parents,
+        private readonly EntryReindexer $reindexer,
         private readonly ContentService $contentService,
         private readonly ContentTypeService $contentTypeService,
         private readonly LocationService $locationService,
@@ -57,11 +63,15 @@ final class CheckCommand extends Command
         /** @var array<int, true> $entryContents the ids of the contents seen as entries */
         $entryContents = [];
 
+        /** @var array<int, int|null> $wrongParents the parent the tree says, by content id, for the entries whose marker holds another */
+        $wrongParents = [];
+        $storedParents = $this->parents->findAll();
+
         $problems = $this->checkMarkers();
         foreach ($this->configuration->getTaxonomies() as $taxonomy) {
             // A taxonomy with no marked content type has no entries to look at: checkMarkers said so.
             if ($this->configuration->hasEntryType($taxonomy)) {
-                $problems = [...$problems, ...$this->checkTaxonomy($taxonomy, $entryContents)];
+                $problems = [...$problems, ...$this->checkTaxonomy($taxonomy, $entryContents, $storedParents, $wrongParents)];
             }
         }
 
@@ -76,6 +86,13 @@ final class CheckCommand extends Command
             $this->assignments->deleteByEntries($dangling);
             $io->writeln(sprintf('Removed the assignments of %d missing entries.', \count($dangling)));
         }
+        if ((bool) $input->getOption('fix') && $wrongParents !== []) {
+            foreach ($wrongParents as $contentId => $parent) {
+                $this->parents->update($contentId, $parent);
+            }
+            $this->reindexer->reindexContents(array_keys($wrongParents));
+            $io->writeln(sprintf('Rewrote the parent of %d entries from the tree.', \count($wrongParents)));
+        }
 
         foreach ($problems as $problem) {
             $io->writeln('- '.$problem);
@@ -85,7 +102,7 @@ final class CheckCommand extends Command
 
             return Command::SUCCESS;
         }
-        $io->warning(sprintf('%d problem%s found%s.', \count($problems), \count($problems) === 1 ? '' : 's', (bool) $input->getOption('fix') && $dangling !== [] ? ' (the dangling assignments are removed)' : ''));
+        $io->warning(sprintf('%d problem%s found%s.', \count($problems), \count($problems) === 1 ? '' : 's', (bool) $input->getOption('fix') && ($dangling !== [] || $wrongParents !== []) ? ' (fixed)' : ''));
 
         return Command::FAILURE;
     }
@@ -111,21 +128,24 @@ final class CheckCommand extends Command
     }
 
     /**
-     * @param array<int, true> $entryContents
+     * @param array<int, true>     $entryContents
+     * @param array<int, int|null> $storedParents the parent in the marker field of each entry content
+     * @param array<int, int|null> $wrongParents  filled with the parent the tree says for the entries whose marker holds another
      *
      * @return list<string>
      */
-    private function checkTaxonomy(string $taxonomy, array &$entryContents): array
+    private function checkTaxonomy(string $taxonomy, array &$entryContents, array $storedParents, array &$wrongParents): array
     {
-        return $this->repository->sudo(function () use ($taxonomy, &$entryContents): array {
+        return $this->repository->sudo(function () use ($taxonomy, &$entryContents, $storedParents, &$wrongParents): array {
             $folder = $this->locationService->loadLocationByRemoteId($this->configuration->getParentLocationRemoteId($taxonomy));
             $type = $this->contentTypeService->loadContentTypeByIdentifier($this->configuration->getContentType($taxonomy));
-            $identifierField = $this->configuration->getFieldMapping($taxonomy)['identifier'];
             $problems = [];
             /** @var array<string, int> $seen identifier => content id */
             $seen = [];
+            /** @var array<int, int> $contentOfLocation the content of each location seen, to find the parent entry of the next ones */
+            $contentOfLocation = [];
 
-            $this->walk($folder, function (Location $location) use ($taxonomy, $folder, $type, $identifierField, &$problems, &$seen, &$entryContents): bool {
+            $this->walk($folder, function (Location $location) use ($taxonomy, $folder, $type, $storedParents, &$problems, &$seen, &$entryContents, &$wrongParents, &$contentOfLocation): bool {
                 $info = $location->getContentInfo();
                 if ($info->contentTypeId !== $type->id) {
                     $problems[] = sprintf('%s: content %d "%s" is not of the type "%s"', $taxonomy, $info->id, $info->name, $type->identifier);
@@ -133,8 +153,16 @@ final class CheckCommand extends Command
                     return false;
                 }
                 $entryContents[$info->id] = true;
+                $contentOfLocation[$location->id] = $info->id;
 
-                $identifier = trim((string) $this->contentService->loadContent($info->id)->getFieldValue($identifierField));
+                // The copy of the parent in the marker is the one of the tree (an entry with no marker value yet is reported by its identifier).
+                $expected = $location->parentLocationId === $folder->id ? null : ($contentOfLocation[$location->parentLocationId] ?? null);
+                if (\array_key_exists($info->id, $storedParents) && $storedParents[$info->id] !== $expected) {
+                    $wrongParents[$info->id] = $expected;
+                    $problems[] = sprintf('%s: entry %d "%s" holds the parent %s in its marker, the tree says %s', $taxonomy, $info->id, $info->name, $storedParents[$info->id] ?? 'none', $expected ?? 'none');
+                }
+
+                $identifier = trim(EntryMarkerFields::valueOf($this->contentService->loadContent($info->id))->identifier);
                 if ($identifier === '') {
                     $problems[] = sprintf('%s: entry %d "%s" has no identifier', $taxonomy, $info->id, $info->name);
                 } elseif (isset($seen[$identifier])) {

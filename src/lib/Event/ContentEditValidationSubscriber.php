@@ -9,6 +9,7 @@ use Ibexa\ContentForms\Event\ContentFormEvents;
 use Ibexa\ContentForms\Event\ContentUpdateFieldOptionsEvent;
 use Ibexa\ContentForms\Event\StructFieldOptionsEvent;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
+use Masilia\IbexaTaxonomies\FieldType\EntryMarkerType;
 use Masilia\IbexaTaxonomies\Validator\UniqueEntryIdentifier;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
@@ -48,16 +49,11 @@ final readonly class ContentEditValidationSubscriber implements EventSubscriberI
         if ($taxonomy === null) {
             return;
         }
-        $mapping = $this->configuration->getFieldMapping($taxonomy);
-        $field = $event->getFieldData()->getFieldDefinition()->identifier;
-
-        $constraint = match ($field) {
-            $mapping['identifier'] => new UniqueEntryIdentifier(['taxonomy' => $taxonomy]),
-            default => null,
-        };
-        if ($constraint === null) {
+        // The identifier is in the marker field.
+        if ($event->getFieldData()->getFieldDefinition()->fieldTypeIdentifier !== EntryMarkerType::IDENTIFIER) {
             return;
         }
+        $constraint = new UniqueEntryIdentifier(['taxonomy' => $taxonomy]);
 
         $event->setOptions([
             ...$event->getOptions(),

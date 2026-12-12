@@ -8,12 +8,13 @@ use Ibexa\ContentForms\Data\Content\ContentCreateData;
 use Ibexa\ContentForms\Data\Content\ContentUpdateData;
 use Ibexa\ContentForms\Form\Type\Content\ContentEditType;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
+use Masilia\IbexaTaxonomies\FieldType\EntryMarkerFields;
 use Symfony\Component\Form\AbstractTypeExtension;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\Form\FormView;
 
 /**
- * Marks the content form of a taxonomy entry (create or edit) with the fields that carry its name and its identifier, in
+ * Marks the content form of a taxonomy entry (create or edit) with the fields that carry its name and its identifier (the marker field), in
  * `data-masilia-entry`: the script of the admin fills the identifier from the name while the editor has not typed one (the form of any
  * other content is left alone).
  *
@@ -45,7 +46,7 @@ final class EntryFormMarkerExtension extends AbstractTypeExtension
 
         $mapping = $this->configuration->getFieldMapping($taxonomy);
         $view->vars['attr']['data-masilia-entry'] = json_encode(
-            ['identifier' => $mapping['identifier'], 'name' => $mapping['name'], 'create' => $data instanceof ContentCreateData],
+            ['identifier' => EntryMarkerFields::fieldIdentifier($type), 'name' => $mapping['name'], 'create' => $data instanceof ContentCreateData],
             JSON_THROW_ON_ERROR,
         );
     }

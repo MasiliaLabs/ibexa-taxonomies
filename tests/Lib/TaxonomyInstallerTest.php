@@ -136,4 +136,35 @@ final class TaxonomyInstallerTest extends TestCase
         $this->expectExceptionMessage('already holds the entries of the taxonomy "categories"');
         $this->installer(false, null, null, $this->type('categories'))->install('tags', 'Tags', false);
     }
+
+    public function testANewTypeHasARequiredMarkerAndNoSeparateIdentifierField(): void
+    {
+        $struct = new \Ibexa\Core\Repository\Values\ContentType\ContentTypeCreateStruct();
+        $types = $this->createMock(ContentTypeService::class);
+        $calls = 0;
+        // not found the first time (the step creates it), found when the type is put in it
+        $types->method('loadContentTypeGroupByIdentifier')->willReturnCallback(static function () use (&$calls) {
+            if (++$calls === 1) {
+                throw new NotFoundException('x', 'y');
+            }
+
+            return new \Ibexa\Core\Repository\Values\ContentType\ContentTypeGroup(['id' => 1]);
+        });
+        // the entry type is missing; the type of the folder is not
+        $types->method('loadContentTypeByIdentifier')->willReturnCallback(static fn (string $identifier): ContentType => $identifier === 'taxonomy_entry_topics' ? throw new NotFoundException('x', 'y') : new ContentType(['identifier' => $identifier]));
+        $types->method('newContentTypeCreateStruct')->willReturn($struct);
+        $types->method('newFieldDefinitionCreateStruct')->willReturnCallback(static fn (string $identifier, string $type): FieldDefinitionCreateStruct => new FieldDefinitionCreateStruct(['identifier' => $identifier, 'fieldTypeIdentifier' => $type]));
+
+        // the folder, the section and the role exist already: only the type is created
+        $this->installer(false, $types)->install('topics', 'Topics', false);
+
+        $fields = [];
+        foreach ($struct->fieldDefinitions as $definition) {
+            $fields[$definition->identifier] = $definition;
+        }
+        self::assertSame(['name', 'description', 'image', 'taxonomy_entry'], array_keys($fields));
+        self::assertTrue($fields['taxonomy_entry']->isRequired);
+        self::assertFalse($fields['taxonomy_entry']->isTranslatable);
+        self::assertSame(['taxonomy' => 'topics'], $fields['taxonomy_entry']->fieldSettings);
+    }
 }

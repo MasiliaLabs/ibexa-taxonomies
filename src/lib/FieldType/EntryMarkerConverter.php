@@ -10,18 +10,21 @@ use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 
-/** The marker keeps its taxonomy in the field definition and nothing per content. @internal */
+/** The taxonomy is kept in the field definition; the identifier and the parent in the columns of the field (data_text, data_int, sort_key_string). @internal */
 final class EntryMarkerConverter implements Converter
 {
     public function toStorageValue(FieldValue $value, StorageFieldValue $storageFieldValue): void
     {
-        $storageFieldValue->sortKeyString = '';
+        $data = \is_array($value->data) ? $value->data : [];
+        $storageFieldValue->dataText = (string) ($data['identifier'] ?? '');
+        $storageFieldValue->dataInt = isset($data['parent']) ? (int) $data['parent'] : null;
+        $storageFieldValue->sortKeyString = (string) $value->sortKey;
     }
 
     public function toFieldValue(StorageFieldValue $value, FieldValue $fieldValue): void
     {
-        $fieldValue->data = null;
-        $fieldValue->sortKey = '';
+        $fieldValue->data = $value->dataText === '' ? null : ['identifier' => $value->dataText, 'parent' => $value->dataInt !== null && $value->dataInt > 0 ? $value->dataInt : null];
+        $fieldValue->sortKey = $value->sortKeyString;
     }
 
     public function toStorageFieldDefinition(FieldDefinition $fieldDef, StorageFieldDefinition $storageDef): void

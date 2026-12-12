@@ -17,10 +17,10 @@ use Masilia\IbexaTaxonomies\Tree\EntryTypeResolver;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * Keeps the content type of a taxonomy usable: it stays a container, the fields the entry is read from (identifier, name) cannot be removed or
- * renamed, and the identifier keeps its required and translatable flags. Every other field (description, image, and the
- * ones an editor adds) is free. The marker field (`masilia_taxonomy_entry`) is never required (its value is always empty), stays on a type
- * that has contents, keeps its taxonomy, and a taxonomy has one marked type.
+ * Keeps the content type of a taxonomy usable: it stays a container, the name field cannot be removed or renamed. Every other field
+ * (description, image, and the ones an editor adds) is free. The marker field (`masilia_taxonomy_entry`: the identifier and the parent of
+ * the entry) is never translatable and, once required, stays required; it stays on a type that has contents, keeps its taxonomy, and a
+ * taxonomy has one marked type.
  *
  * @internal
  */
@@ -56,8 +56,8 @@ final readonly class ContentTypeGuardSubscriber implements EventSubscriberInterf
     public function onAdd(BeforeAddFieldDefinitionEvent $event): void
     {
         $struct = $event->getFieldDefinitionCreateStruct();
-        if ($struct->fieldTypeIdentifier === EntryMarkerType::IDENTIFIER && $struct->isRequired) {
-            throw new InvalidArgumentException('$fieldDefinitionCreateStruct', 'The taxonomy entry field cannot be required: it holds no value.');
+        if ($struct->fieldTypeIdentifier === EntryMarkerType::IDENTIFIER && $struct->isTranslatable) {
+            throw new InvalidArgumentException('$fieldDefinitionCreateStruct', 'The taxonomy entry field cannot be translatable: the identifier is the same in every language.');
         }
     }
 
@@ -81,7 +81,7 @@ final readonly class ContentTypeGuardSubscriber implements EventSubscriberInterf
         }
 
         $mapping = $this->mappingOf($event->getContentTypeDraft()->identifier);
-        if ($mapping !== null && \in_array($event->getFieldDefinition()->identifier, [$mapping['identifier'], $mapping['name']], true)) {
+        if ($mapping !== null && $event->getFieldDefinition()->identifier === $mapping['name']) {
             throw new InvalidArgumentException('$fieldDefinition', sprintf('The field "%s" is used by a taxonomy: it cannot be removed.', $event->getFieldDefinition()->identifier));
         }
     }
@@ -92,22 +92,13 @@ final readonly class ContentTypeGuardSubscriber implements EventSubscriberInterf
 
         $mapping = $this->mappingOf($event->getContentTypeDraft()->identifier);
         $field = $event->getFieldDefinition();
-        if ($mapping === null || !\in_array($field->identifier, [$mapping['identifier'], $mapping['name']], true)) {
+        if ($mapping === null || $field->identifier !== $mapping['name']) {
             return;
         }
 
         $struct = $event->getFieldDefinitionUpdateStruct();
         if ($struct->identifier !== null && $struct->identifier !== $field->identifier) {
             throw new InvalidArgumentException('$fieldDefinition', sprintf('The field "%s" is used by a taxonomy: it cannot be renamed.', $field->identifier));
-        }
-        if (!\in_array($field->identifier, [$mapping['identifier']], true)) {
-            return;
-        }
-        if ($struct->isRequired !== null && $struct->isRequired !== $field->isRequired) {
-            throw new InvalidArgumentException('$fieldDefinition', sprintf('The "required" flag of "%s" cannot change: a taxonomy uses it.', $field->identifier));
-        }
-        if ($struct->isTranslatable !== null && $struct->isTranslatable !== $field->isTranslatable) {
-            throw new InvalidArgumentException('$fieldDefinition', sprintf('The "translatable" flag of "%s" cannot change: a taxonomy uses it.', $field->identifier));
         }
     }
 
@@ -119,8 +110,11 @@ final readonly class ContentTypeGuardSubscriber implements EventSubscriberInterf
         }
 
         $struct = $event->getFieldDefinitionUpdateStruct();
-        if ($struct->isRequired === true) {
-            throw new InvalidArgumentException('$fieldDefinitionUpdateStruct', 'The taxonomy entry field cannot be required: it holds no value.');
+        if ($struct->isRequired === false && $field->isRequired) {
+            throw new InvalidArgumentException('$fieldDefinitionUpdateStruct', 'The taxonomy entry field stays required: every entry has an identifier.');
+        }
+        if ($struct->isTranslatable === true) {
+            throw new InvalidArgumentException('$fieldDefinitionUpdateStruct', 'The taxonomy entry field cannot be translatable: the identifier is the same in every language.');
         }
         $taxonomy = $struct->fieldSettings['taxonomy'] ?? null;
         if ($taxonomy !== null && $taxonomy !== ($field->getFieldSettings()['taxonomy'] ?? null) && $this->contentTypeService->isContentTypeUsed($event->getContentTypeDraft())) {

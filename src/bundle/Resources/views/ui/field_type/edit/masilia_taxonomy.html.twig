@@ -27,3 +27,11 @@
         <div class="masilia-taxonomy-field__ui"></div>
     </div>
 {%- endblock -%}
+
+{# The data of an entry: its identifier and its parent (the tree of the taxonomy, flattened). #}
+{%- block masilia_taxonomy_entry_marker_widget -%}
+    <div class="masilia-entry-marker">
+        {{- form_row(form.identifier) -}}
+        {{- form_row(form.parentId) -}}
+    </div>
+{%- endblock -%}

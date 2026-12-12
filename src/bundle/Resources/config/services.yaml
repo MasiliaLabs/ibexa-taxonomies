@@ -5,6 +5,11 @@ services:
 
     Masilia\IbexaTaxonomies\Persistence\AssignmentGateway: ~
 
+    # The copy of the parent entry in the marker field; the persistence cache of Ibexa is dropped after a write.
+    Masilia\IbexaTaxonomies\Persistence\EntryParentGateway:
+        arguments:
+            $cache: '@ibexa.cache_pool'
+
     Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration:
         arguments:
             $taxonomies: '%masilia_ibexa_taxonomies.taxonomies%'
@@ -92,16 +97,25 @@ services:
         tags:
             - { name: ibexa.field_type.indexable, alias: masilia_taxonomy_entry_assignment }
 
-    # The field that makes a content type the type of the entries of a taxonomy: no data, no form widget (no value form mapper).
+    # The field that makes a content type the type of the entries of a taxonomy; its value is the identifier and the parent of the entry.
     Masilia\IbexaTaxonomies\FieldType\EntryMarkerType:
         parent: Ibexa\Core\FieldType\FieldType
         autowire: true
         tags:
             - { name: ibexa.field_type, alias: masilia_taxonomy_entry }
 
+    Masilia\IbexaTaxonomies\FieldType\EntryMarkerSearchField:
+        tags:
+            - { name: ibexa.field_type.indexable, alias: masilia_taxonomy_entry }
+
     Masilia\IbexaTaxonomies\FieldType\EntryMarkerConverter:
         tags:
             - { name: ibexa.field_type.storage.legacy.converter, alias: masilia_taxonomy_entry }
+
+    # The marker in the content form: the identifier and the parent of the entry.
+    Masilia\IbexaTaxonomies\Form\EntryMarkerFormMapper:
+        tags:
+            - { name: ibexa.admin_ui.field_type.form.mapper.value, fieldType: masilia_taxonomy_entry }
 
     Masilia\IbexaTaxonomies\Form\EntryMarkerDefinitionFormMapper:
         tags:
@@ -167,6 +181,7 @@ services:
 
     # --- Forms ---------------------------------------------------------------------------------------------------------
     Masilia\IbexaTaxonomies\Form\EntryChoiceType: ~
+    Masilia\IbexaTaxonomies\Form\EntryMarkerFormType: ~
 
     Masilia\IbexaTaxonomies\Form\AssignmentFormMapper:
         tags:

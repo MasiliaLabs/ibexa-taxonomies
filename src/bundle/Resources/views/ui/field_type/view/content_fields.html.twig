@@ -12,3 +12,11 @@
 {% block masilia_taxonomy_entry_assignment_field %}
     {{ _self.entries_list(field, attr) }}
 {% endblock %}
+
+{# The marker of an entry: its identifier, and its parent when it has one. #}
+{% block masilia_taxonomy_entry_field %}
+    <span class="ibexa-field-preview ibexa-field-preview--masilia_taxonomy_entry">
+        <code>{{ field.value.identifier }}</code>
+        {%- if field.value.parentId is not null %} <small>(#{{ field.value.parentId }})</small>{% endif -%}
+    </span>
+{% endblock %}

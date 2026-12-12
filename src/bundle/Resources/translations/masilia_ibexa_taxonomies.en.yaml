@@ -103,3 +103,7 @@ field:
     suggest_reject: 'Not this one'
     suggest_none: 'No suggestion: write more text in the fields of the content first.'
     suggest_failed: 'The suggestions are not available.'
+entry_marker:
+    identifier: 'Identifier'
+    parent: 'Parent'
+    no_parent: '(top level)'

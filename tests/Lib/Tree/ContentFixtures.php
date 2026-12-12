@@ -11,6 +11,7 @@ use Ibexa\Core\Repository\Values\Content\Content;
 use Ibexa\Core\Repository\Values\Content\VersionInfo;
 use Ibexa\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Core\Repository\Values\ContentType\FieldDefinition;
+use Masilia\IbexaTaxonomies\FieldType\EntryMarkerValue;
 
 /** Builds real Ibexa value objects (they have no behaviour to fake) for the tests of the entry reader. */
 final class ContentFixtures
@@ -21,10 +22,11 @@ final class ContentFixtures
      */
     public static function content(int $id, string $identifier, array $names, array $fields = [], string $main = 'eng-GB', ?string $remoteId = null): Content
     {
-        $definitions = [new FieldDefinition(['identifier' => 'identifier']), new FieldDefinition(['identifier' => 'name'])];
-        $internal = [new Field(['id' => 1, 'fieldDefIdentifier' => 'identifier', 'languageCode' => $main, 'value' => new TextLine($identifier)])];
+        // The identifier is in the marker field of the type.
+        $definitions = [new FieldDefinition(['identifier' => 'taxonomy_entry', 'fieldTypeIdentifier' => 'masilia_taxonomy_entry']), new FieldDefinition(['identifier' => 'name', 'fieldTypeIdentifier' => 'ibexa_string'])];
+        $internal = [new Field(['id' => 1, 'fieldDefIdentifier' => 'taxonomy_entry', 'languageCode' => $main, 'value' => new EntryMarkerValue($identifier)])];
         foreach ($fields as $field => $text) {
-            $definitions[] = new FieldDefinition(['identifier' => $field]);
+            $definitions[] = new FieldDefinition(['identifier' => $field, 'fieldTypeIdentifier' => 'ibexa_string']);
             foreach (\is_array($text) ? $text : [$main => $text] as $language => $value) {
                 $internal[] = new Field(['id' => 2, 'fieldDefIdentifier' => $field, 'languageCode' => $language, 'value' => new TextLine($value)]);
             }

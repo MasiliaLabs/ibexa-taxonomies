@@ -56,10 +56,10 @@ final class ContentTypeGuardSubscriberTest extends TestCase
         $this->guard->onUpdateType(new BeforeUpdateContentTypeDraftEvent($this->draft('taxonomy_entry_tags'), new ContentTypeUpdateStruct(['isContainer' => false])));
     }
 
-    public function testTheFieldsAnEntryIsReadFromCannotBeRemoved(): void
+    public function testTheNameFieldAnEntryIsReadFromCannotBeRemoved(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->guard->onRemove(new BeforeRemoveFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->field('identifier')));
+        $this->guard->onRemove(new BeforeRemoveFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->field('name')));
     }
 
     #[\PHPUnit\Framework\Attributes\DoesNotPerformAssertions]
@@ -69,17 +69,10 @@ final class ContentTypeGuardSubscriberTest extends TestCase
         $this->guard->onRemove(new BeforeRemoveFieldDefinitionEvent($this->draft('article'), $this->field('identifier')));
     }
 
-    public function testTheIdentifierCannotBeRenamedOrMadeTranslatable(): void
+    public function testTheNameFieldCannotBeRenamed(): void
     {
-        $struct = new FieldDefinitionUpdateStruct(['identifier' => 'slug']);
-        try {
-            $this->guard->onUpdate(new BeforeUpdateFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->field('identifier'), $struct));
-            self::fail('a rename must be refused');
-        } catch (InvalidArgumentException) {
-        }
-
         $this->expectException(InvalidArgumentException::class);
-        $this->guard->onUpdate(new BeforeUpdateFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->field('identifier'), new FieldDefinitionUpdateStruct(['isTranslatable' => true])));
+        $this->guard->onUpdate(new BeforeUpdateFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->field('name'), new FieldDefinitionUpdateStruct(['identifier' => 'title'])));
     }
 
     #[\PHPUnit\Framework\Attributes\DoesNotPerformAssertions]
@@ -123,19 +116,30 @@ final class ContentTypeGuardSubscriberTest extends TestCase
         $this->guard->onUpdate(new BeforeUpdateFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->marker('tags'), $change));
     }
 
-    public function testTheMarkerCannotBeRequired(): void
+    public function testARequiredMarkerStaysRequiredAndCannotBeTranslatable(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $required = new \Ibexa\Core\Repository\Values\ContentType\FieldDefinition(['identifier' => 'marker', 'fieldTypeIdentifier' => 'masilia_taxonomy_entry', 'isRequired' => true, 'fieldSettings' => ['taxonomy' => 'tags']]);
+
+        // an optional marker may become required (the migration does it once the entries have an identifier)
         $this->guard->onUpdate(new BeforeUpdateFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->marker('tags'), new FieldDefinitionUpdateStruct(['isRequired' => true])));
+
+        foreach ([['isRequired' => false], ['isTranslatable' => true]] as $change) {
+            try {
+                $this->guard->onUpdate(new BeforeUpdateFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $required, new FieldDefinitionUpdateStruct($change)));
+                self::fail('must be refused: '.json_encode($change));
+            } catch (InvalidArgumentException) {
+            }
+        }
+        self::assertTrue(true);
     }
 
-    public function testANewMarkerFieldCannotBeRequired(): void
+    public function testANewMarkerFieldCannotBeTranslatable(): void
     {
-        $ok = new \Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinitionCreateStruct(['fieldTypeIdentifier' => 'masilia_taxonomy_entry', 'isRequired' => false]);
-        $this->guard->onAdd(new BeforeAddFieldDefinitionEvent($this->draft('x'), $ok));
+        $struct = static fn (bool $translatable): \Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinitionCreateStruct => new \Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinitionCreateStruct(['fieldTypeIdentifier' => 'masilia_taxonomy_entry', 'isTranslatable' => $translatable, 'isRequired' => true]);
+        $this->guard->onAdd(new BeforeAddFieldDefinitionEvent($this->draft('x'), $struct(false)));
 
         $this->expectException(InvalidArgumentException::class);
-        $this->guard->onAdd(new BeforeAddFieldDefinitionEvent($this->draft('x'), new \Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinitionCreateStruct(['fieldTypeIdentifier' => 'masilia_taxonomy_entry', 'isRequired' => true])));
+        $this->guard->onAdd(new BeforeAddFieldDefinitionEvent($this->draft('x'), $struct(true)));
     }
 
     public function testASecondTypeCannotTakeTheTaxonomyOfAnother(): void

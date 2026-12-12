@@ -8,10 +8,11 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Core\FieldType\ImageAsset\Value as ImageAssetValue;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
+use Masilia\IbexaTaxonomies\FieldType\EntryMarkerFields;
 
 /**
- * Makes the entry a content item is: the id of the content is the id of the entry, the fields the configuration maps give its
- * identifier, description and image, the names of the version give its names.
+ * Makes the entry a content item is: the id of the content is the id of the entry, the marker field gives its identifier, the fields the
+ * configuration maps give its description and image, the names of the version give its names.
  *
  * @internal
  */
@@ -30,7 +31,7 @@ final readonly class EntryFactory
     public function create(Content $content, string $taxonomy, array $path, bool $hidden = false): ?TaxonomyEntry
     {
         $mapping = $this->configuration->getFieldMapping($taxonomy);
-        $identifier = trim((string) $content->getFieldValue($mapping['identifier']));
+        $identifier = trim(EntryMarkerFields::valueOf($content)->identifier);
         if ($identifier === '') {
             return null;
         }

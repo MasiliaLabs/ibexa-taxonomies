@@ -21,7 +21,7 @@ use Masilia\IbexaTaxonomies\FieldType\EntryMarkerType;
 
 /**
  * Sets up what a taxonomy needs in the repository, whatever is already there being left as it is: the content type group and the section
- * of the entries, the content type of an entry (name, identifier, description, image and the marker field that makes it the type of the
+ * of the entries, the content type of an entry (name, description, image and the marker field that holds the identifier and that makes it the type of the
  * taxonomy; a container; sorted by priority; a type that exists gets the marker when it lacks it), the folder that
  * holds the entries (outside every site, sorted by priority) and the role that lets the visitors read the section. The same steps as the
  * migrations 300 to 305 of the host, for a taxonomy added later. It does not touch the configuration of the bundle: the taxonomy must be
@@ -174,10 +174,9 @@ final readonly class TaxonomyInstaller
         $fields = [
             // identifier, field type, name, description, required, translatable, searchable
             ['name', 'ibexa_string', 'Name', null, true, true, true],
-            ['identifier', 'ibexa_string', 'Identifier', 'Unique in the taxonomy; used in addresses and migrations', true, false, true],
             ['description', 'ibexa_text', 'Description', null, false, true, true],
             ['image', 'ibexa_image_asset', 'Image', null, false, false, false],
-            [self::MARKER_FIELD, EntryMarkerType::IDENTIFIER, 'Taxonomy entry', 'Makes the contents of this type the entries of the taxonomy (no value, not shown in the form)', false, false, false],
+            [self::MARKER_FIELD, EntryMarkerType::IDENTIFIER, 'Taxonomy entry', 'Makes the contents of this type the entries of the taxonomy and holds the identifier (unique in the taxonomy, used in addresses and migrations) and the parent of the entry', true, false, true],
         ];
         foreach ($fields as $position => [$field, $fieldType, $name, $description, $required, $translatable, $searchable]) {
             $definition = $this->contentTypeService->newFieldDefinitionCreateStruct($field, $fieldType);
@@ -192,7 +191,7 @@ final readonly class TaxonomyInstaller
                 $definition->fieldSettings = ['taxonomy' => $taxonomy];
             }
             if ($fieldType === 'ibexa_string') {
-                $definition->validatorConfiguration = ['StringLengthValidator' => ['maxStringLength' => $field === 'name' ? 255 : 190, 'minStringLength' => false]];
+                $definition->validatorConfiguration = ['StringLengthValidator' => ['maxStringLength' => 255, 'minStringLength' => false]];
             }
             $struct->addFieldDefinition($definition);
         }
@@ -220,11 +219,13 @@ final readonly class TaxonomyInstaller
 
         $definition = $this->contentTypeService->newFieldDefinitionCreateStruct(self::MARKER_FIELD, EntryMarkerType::IDENTIFIER);
         $definition->names = [$language => 'Taxonomy entry'];
+        $definition->descriptions = [$language => 'Makes the contents of this type the entries of the taxonomy and holds the identifier (unique in the taxonomy, used in addresses and migrations) and the parent of the entry'];
         $definition->fieldGroup = 'content';
         $definition->position = 500;
+        // Not required here: the contents that exist have no identifier in it yet (the migration fills it, then makes it required).
         $definition->isTranslatable = false;
         $definition->isRequired = false;
-        $definition->isSearchable = false;
+        $definition->isSearchable = true;
         $definition->fieldSettings = ['taxonomy' => $taxonomy];
         $draft = $this->contentTypeService->createContentTypeDraft($type);
         $this->contentTypeService->addFieldDefinition($draft, $definition);

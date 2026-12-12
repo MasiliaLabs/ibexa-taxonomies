@@ -13,8 +13,8 @@ use Masilia\IbexaTaxonomies\Tree\EntryTypeResolver;
 final readonly class TaxonomyConfiguration implements TaxonomyConfigurationInterface
 {
     /**
-     * @param array<string, array{label?: string, register_main_menu?: bool, assigned_content_tab?: bool, parent_location_remote_id?: string, field_mappings?: array{identifier?: string, name?: string, description?: string, image?: string}}> $taxonomies    the settings of each taxonomy, by name
-     * @param array<string, list<string>>                                                                                                                                                                                                        $siteaccessMap the taxonomies of a siteaccess or of a siteaccess group
+     * @param array<string, array{label?: string, register_main_menu?: bool, assigned_content_tab?: bool, parent_location_remote_id?: string, field_mappings?: array{name?: string, description?: string, image?: string}}> $taxonomies    the settings of each taxonomy, by name
+     * @param array<string, list<string>>                                                                                                                                                                                   $siteaccessMap the taxonomies of a siteaccess or of a siteaccess group
      */
     public function __construct(
         private array $taxonomies,
@@ -79,7 +79,6 @@ final readonly class TaxonomyConfiguration implements TaxonomyConfigurationInter
         $mappings = $this->taxonomies[$taxonomy]['field_mappings'] ?? [];
 
         return [
-            'identifier' => $mappings['identifier'] ?? 'identifier',
             'name' => $mappings['name'] ?? 'name',
             'description' => $mappings['description'] ?? 'description',
             'image' => $mappings['image'] ?? 'image',

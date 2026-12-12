@@ -4,6 +4,9 @@ All notable changes to `masilia/ibexa-taxonomies` are documented here. The forma
 
 ## [Unreleased]
 
+### Changed
+- The marker field `masilia_taxonomy_entry` now **holds the data of the entry**: its identifier (`data_text`, sortable and searchable) and its parent entry (`data_int`). The separate `identifier` field and `field_mappings.identifier` are gone; the marker is required and not translatable. The location tree stays the truth: the parent is rewritten on publish and move, an editor who picks another parent in the form moves the entry, and `masilia:taxonomies:check` reports (`--fix` repairs) a parent that differs from the tree.
+
 ## [0.1.0] - 2026-12-11
 
 First release: taxonomies (tags, categories) for Ibexa OSS 5.0, with entries that are content items in the native content tree.

@@ -1,7 +1,7 @@
 import { slugify } from './slug.js';
 
 /**
- * The form of a taxonomy entry (marked `data-masilia-entry` by the bundle, with the names of its two fields): the identifier is filled from
+ * The form of a taxonomy entry (marked `data-masilia-entry` by the bundle, with the names of its name field and of its marker field, which holds the identifier): the identifier is filled from
  * the name while the editor has not typed one; an identifier that is already set (an existing entry) is left alone, because changing it
  * changes the address of the entry.
  */
@@ -20,7 +20,8 @@ import { slugify } from './slug.js';
         }
         const field = (identifier) => form.querySelector(`input[name$="[fieldsData][${identifier}][value]"]`);
         const name = field(mapping.name);
-        const identifier = field(mapping.identifier);
+        // The identifier is in the marker field of the type, next to the parent: [value][identifier].
+        const identifier = form.querySelector(`input[name$="[fieldsData][${mapping.identifier}][value][identifier]"]`);
         if (name === null || identifier === null) {
             return;
         }
