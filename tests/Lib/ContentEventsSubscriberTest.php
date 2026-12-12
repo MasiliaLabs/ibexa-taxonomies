@@ -87,7 +87,7 @@ final class ContentEventsSubscriberTest extends TestCase
         $this->contents = $this->createStub(ContentService::class);
 
         $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => 'Tags']]]);
-        $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class));
+        $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
         $indexer = new class($this->reindexed) implements BackgroundIndexer {
             /** @param list<int> $registered */
             public function __construct(private array &$registered)

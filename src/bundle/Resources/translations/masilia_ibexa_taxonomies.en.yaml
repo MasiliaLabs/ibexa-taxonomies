@@ -1,4 +1,5 @@
 field_definition:
+    entry_taxonomy: 'The taxonomy whose entries are the contents of this type'
     taxonomy: Taxonomy
     root_entry: 'Limit to the branch of this entry (optional)'
     root_entry_none: 'The whole taxonomy'

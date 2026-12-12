@@ -48,6 +48,6 @@ final class ConfigurationFactory
             {
                 return [];
             }
-        });
+        }, FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
     }
 }

@@ -5,19 +5,22 @@ declare(strict_types=1);
 namespace Masilia\IbexaTaxonomies\Configuration;
 
 use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
+use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyNotInstalled;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
+use Masilia\IbexaTaxonomies\Tree\EntryTypeResolver;
 
 /** @internal */
 final readonly class TaxonomyConfiguration implements TaxonomyConfigurationInterface
 {
     /**
-     * @param array<string, array{label?: string, register_main_menu?: bool, assigned_content_tab?: bool, content_type?: string, parent_location_remote_id?: string, field_mappings?: array{identifier?: string, name?: string, description?: string, image?: string}}> $taxonomies    the settings of each taxonomy, by name
-     * @param array<string, list<string>>                                                                                                                                                                                                                               $siteaccessMap the taxonomies of a siteaccess or of a siteaccess group
+     * @param array<string, array{label?: string, register_main_menu?: bool, assigned_content_tab?: bool, parent_location_remote_id?: string, field_mappings?: array{identifier?: string, name?: string, description?: string, image?: string}}> $taxonomies    the settings of each taxonomy, by name
+     * @param array<string, list<string>>                                                                                                                                                                                                        $siteaccessMap the taxonomies of a siteaccess or of a siteaccess group
      */
     public function __construct(
         private array $taxonomies,
         private array $siteaccessMap,
         private SiteAccessServiceInterface $siteAccessService,
+        private EntryTypeResolver $entryTypes,
     ) {
     }
 
@@ -58,7 +61,12 @@ final readonly class TaxonomyConfiguration implements TaxonomyConfigurationInter
 
     public function getContentType(string $taxonomy): string
     {
-        return $this->taxonomies[$taxonomy]['content_type'] ?? 'taxonomy_entry_'.$taxonomy;
+        return $this->entryTypes->typeOf($taxonomy) ?? throw TaxonomyNotInstalled::forTaxonomy($taxonomy);
+    }
+
+    public function hasEntryType(string $taxonomy): bool
+    {
+        return $this->entryTypes->typeOf($taxonomy) !== null;
     }
 
     public function getParentLocationRemoteId(string $taxonomy): string
@@ -90,12 +98,9 @@ final readonly class TaxonomyConfiguration implements TaxonomyConfigurationInter
 
     public function getTaxonomyOfContentType(string $contentTypeIdentifier): ?string
     {
-        foreach ($this->getTaxonomies() as $taxonomy) {
-            if ($this->getContentType($taxonomy) === $contentTypeIdentifier) {
-                return $taxonomy;
-            }
-        }
+        $taxonomy = $this->entryTypes->taxonomyOf($contentTypeIdentifier);
 
-        return null;
+        // A marker that names a taxonomy that is not configured does not make entries.
+        return $taxonomy !== null && $this->hasTaxonomy($taxonomy) ? $taxonomy : null;
     }
 }

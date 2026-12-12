@@ -17,7 +17,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
  * Sets up a taxonomy in the repository (content type group, section, entry content type, folder, public read role); what is already
- * there is left as it is, so it can be run again. It prints the lines to add to the configuration of the bundle.
+ * there is left as it is, so it can be run again. The taxonomy must be in the configuration of the bundle first: the command prints the
+ * lines to add when it is not.
  *
  * @internal
  */
@@ -36,6 +37,7 @@ final class InstallCommand extends Command
         $this
             ->addArgument('taxonomy', InputArgument::REQUIRED, 'The name of the taxonomy: lower case letters, digits and underscores (tags, categories, topics...)')
             ->addOption('label', null, InputOption::VALUE_REQUIRED, 'The label shown in the admin (default: the name, capitalised)')
+            ->addOption('content-type', null, InputOption::VALUE_REQUIRED, 'The identifier of the entry content type to create, or to give the marker field to (default: taxonomy_entry_<name>)')
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Only say what would be created');
     }
 
@@ -46,9 +48,18 @@ final class InstallCommand extends Command
         $label = $input->getOption('label');
         $label = \is_string($label) && $label !== '' ? $label : ($this->configuration->hasTaxonomy($taxonomy) ? $this->configuration->getLabel($taxonomy) : ucfirst(str_replace('_', ' ', $taxonomy)));
         $dryRun = (bool) $input->getOption('dry-run');
+        $contentType = $input->getOption('content-type');
+
+        if (TaxonomyInstaller::isValidName($taxonomy) && !$this->configuration->hasTaxonomy($taxonomy)) {
+            $io->error(sprintf('The taxonomy "%s" is not in the configuration of the bundle: add it first, then run this command again.', $taxonomy));
+            $io->writeln('config/packages/masilia_ibexa_taxonomies.yaml:');
+            $io->writeln(sprintf("\nmasilia_ibexa_taxonomies:\n    taxonomies:\n        %s: %s\n", $taxonomy, $label));
+
+            return Command::INVALID;
+        }
 
         try {
-            $steps = $this->installer->install($taxonomy, $label, $dryRun);
+            $steps = $this->installer->install($taxonomy, $label, $dryRun, \is_string($contentType) && $contentType !== '' ? $contentType : null);
         } catch (InvalidArgumentException $e) {
             $io->error($e->getMessage());
 
@@ -56,10 +67,6 @@ final class InstallCommand extends Command
         }
 
         $io->table(['Step', 'Result'], array_map(null, array_keys($steps), array_values($steps)));
-        if (!$this->configuration->hasTaxonomy($taxonomy)) {
-            $io->writeln('Add the taxonomy to the configuration of the bundle (config/packages/masilia_ibexa_taxonomies.yaml):');
-            $io->writeln(sprintf("\nmasilia_ibexa_taxonomies:\n    taxonomies:\n        %s: %s\n", $taxonomy, $label));
-        }
         $io->success($dryRun ? 'Dry run: nothing was changed.' : 'Done.');
 
         return Command::SUCCESS;

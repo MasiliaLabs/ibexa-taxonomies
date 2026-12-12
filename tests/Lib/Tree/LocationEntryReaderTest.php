@@ -18,6 +18,7 @@ use Ibexa\Core\Repository\Values\Content\Location as LocationValue;
 use Ibexa\Core\Repository\Values\ContentType\ContentType;
 use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
+use Masilia\IbexaTaxonomies\Tests\Lib\FakeEntryTypes;
 use Masilia\IbexaTaxonomies\Tree\EntryFactory;
 use Masilia\IbexaTaxonomies\Tree\LocationEntryReader;
 use PHPUnit\Framework\TestCase;
@@ -86,7 +87,7 @@ final class LocationEntryReaderTest extends TestCase
         $repository->method('sudo')->willReturnCallback(static fn (callable $callback) => $callback());
 
         $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => 'Tags']]]);
-        $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class));
+        $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
 
         return new LocationEntryReader($configuration, new EntryFactory($configuration), $locations, $contents, $types, $languages, $repository, $cache);
     }

@@ -24,7 +24,7 @@ final class TaxonomyLimitationTypeTest extends TestCase
     protected function setUp(): void
     {
         $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => 'Tags', 'categories' => 'Categories']]]);
-        $this->type = new TaxonomyLimitationType(new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class)));
+        $this->type = new TaxonomyLimitationType(new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies']))));
     }
 
     public function testATargetEntryOrCreateStructIsJudgedByItsTaxonomy(): void

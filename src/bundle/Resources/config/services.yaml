@@ -10,7 +10,17 @@ services:
             $taxonomies: '%masilia_ibexa_taxonomies.taxonomies%'
             $siteaccessMap: '%masilia_ibexa_taxonomies.siteaccess_taxonomies%'
             $siteAccessService: '@Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface'
+            $entryTypes: '@Masilia\IbexaTaxonomies\Tree\EntryTypeResolver'
     Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface: '@Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration'
+
+    # The content type of a taxonomy is the one that carries the marker field: read from the content types, cached with a tag.
+    Masilia\IbexaTaxonomies\Tree\ContentTypeEntryTypeResolver:
+        arguments:
+            $contentTypeService: !service_closure '@ibexa.api.service.content_type'
+            $repository: !service_closure '@ibexa.api.repository'
+            $cache: '@cache.app.taggable'
+    Masilia\IbexaTaxonomies\Tree\EntryTypeResolver:
+        alias: Masilia\IbexaTaxonomies\Tree\ContentTypeEntryTypeResolver
 
     Masilia\IbexaTaxonomies\Tree\ContentEntryWriter:
         arguments:
@@ -82,6 +92,21 @@ services:
         tags:
             - { name: ibexa.field_type.indexable, alias: masilia_taxonomy_entry_assignment }
 
+    # The field that makes a content type the type of the entries of a taxonomy: no data, no form widget (no value form mapper).
+    Masilia\IbexaTaxonomies\FieldType\EntryMarkerType:
+        parent: Ibexa\Core\FieldType\FieldType
+        autowire: true
+        tags:
+            - { name: ibexa.field_type, alias: masilia_taxonomy_entry }
+
+    Masilia\IbexaTaxonomies\FieldType\EntryMarkerConverter:
+        tags:
+            - { name: ibexa.field_type.storage.legacy.converter, alias: masilia_taxonomy_entry }
+
+    Masilia\IbexaTaxonomies\Form\EntryMarkerDefinitionFormMapper:
+        tags:
+            - { name: ibexa.admin_ui.field_type.form.mapper.definition, fieldType: masilia_taxonomy_entry }
+
     # --- The entries read from the content tree ----------------------------------------------------------------------
     Masilia\IbexaTaxonomies\Tree\EntryFactory: ~
     Masilia\IbexaTaxonomies\Tree\LocationEntryReader:
@@ -110,6 +135,8 @@ services:
             $indexer: '@Ibexa\Bundle\Core\EventListener\BackgroundIndexingTerminateListener'
             $persistence: '@ibexa.api.persistence_handler'
 
+    Masilia\Bundle\IbexaTaxonomies\EventListener\EntryTypeCacheSubscriber: ~
+
     Masilia\Bundle\IbexaTaxonomies\EventListener\EntryTreeCacheSubscriber:
         arguments:
             $contentTypeService: '@ibexa.api.service.content_type'
@@ -129,7 +156,9 @@ services:
             $repository: '@ibexa.api.repository'
 
     Masilia\IbexaTaxonomies\Event\ContentEditValidationSubscriber: ~
-    Masilia\IbexaTaxonomies\Event\ContentTypeGuardSubscriber: ~
+    Masilia\IbexaTaxonomies\Event\ContentTypeGuardSubscriber:
+        arguments:
+            $contentTypeService: '@ibexa.api.service.content_type'
     Masilia\Bundle\IbexaTaxonomies\EventListener\HideEntryTypesSubscriber:
         arguments:
             $contentTypeService: '@ibexa.api.service.content_type'

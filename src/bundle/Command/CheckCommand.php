@@ -13,6 +13,7 @@ use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
+use Masilia\IbexaTaxonomies\Tree\EntryTypeResolver;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -35,6 +36,7 @@ final class CheckCommand extends Command
 
     public function __construct(
         private readonly TaxonomyConfigurationInterface $configuration,
+        private readonly EntryTypeResolver $entryTypes,
         private readonly AssignmentGateway $assignments,
         private readonly ContentService $contentService,
         private readonly ContentTypeService $contentTypeService,
@@ -52,12 +54,15 @@ final class CheckCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
-        $problems = [];
         /** @var array<int, true> $entryContents the ids of the contents seen as entries */
         $entryContents = [];
 
+        $problems = $this->checkMarkers();
         foreach ($this->configuration->getTaxonomies() as $taxonomy) {
-            $problems = [...$problems, ...$this->checkTaxonomy($taxonomy, $entryContents)];
+            // A taxonomy with no marked content type has no entries to look at: checkMarkers said so.
+            if ($this->configuration->hasEntryType($taxonomy)) {
+                $problems = [...$problems, ...$this->checkTaxonomy($taxonomy, $entryContents)];
+            }
         }
 
         $dangling = [];
@@ -83,6 +88,26 @@ final class CheckCommand extends Command
         $io->warning(sprintf('%d problem%s found%s.', \count($problems), \count($problems) === 1 ? '' : 's', (bool) $input->getOption('fix') && $dangling !== [] ? ' (the dangling assignments are removed)' : ''));
 
         return Command::FAILURE;
+    }
+
+    /** @return list<string> the marker fields that say nothing, or too much */
+    private function checkMarkers(): array
+    {
+        $problems = [];
+        foreach ($this->configuration->getTaxonomies() as $taxonomy) {
+            if (!$this->configuration->hasEntryType($taxonomy)) {
+                $problems[] = sprintf('%s: no content type carries the field "masilia_taxonomy_entry" for it (not installed: masilia:taxonomies:install %s)', $taxonomy, $taxonomy);
+            }
+        }
+        foreach ($this->entryTypes->map() as $taxonomy => $types) {
+            if (!$this->configuration->hasTaxonomy($taxonomy)) {
+                $problems[] = sprintf('the content type%s "%s" carr%s the marker of the taxonomy "%s", which is not configured', \count($types) > 1 ? 's' : '', implode('", "', $types), \count($types) > 1 ? 'y' : 'ies', $taxonomy);
+            } elseif (\count($types) > 1) {
+                $problems[] = sprintf('%s: more than one content type holds its entries ("%s"): a taxonomy has one', $taxonomy, implode('", "', $types));
+            }
+        }
+
+        return $problems;
     }
 
     /**

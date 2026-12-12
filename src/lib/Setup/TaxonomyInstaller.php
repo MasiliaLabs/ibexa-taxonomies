@@ -17,13 +17,15 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\User\Limitation\SectionLimitation;
 use InvalidArgumentException;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
+use Masilia\IbexaTaxonomies\FieldType\EntryMarkerType;
 
 /**
  * Sets up what a taxonomy needs in the repository, whatever is already there being left as it is: the content type group and the section
- * of the entries, the content type of an entry (name, identifier, description, image; a container; sorted by priority), the folder that
+ * of the entries, the content type of an entry (name, identifier, description, image and the marker field that makes it the type of the
+ * taxonomy; a container; sorted by priority; a type that exists gets the marker when it lacks it), the folder that
  * holds the entries (outside every site, sorted by priority) and the role that lets the visitors read the section. The same steps as the
- * migrations 300 and 301 of the host, for a taxonomy added later. It does not touch the configuration of the bundle: the command prints
- * the lines to add.
+ * migrations 300 to 305 of the host, for a taxonomy added later. It does not touch the configuration of the bundle: the taxonomy must be
+ * in it first (the setting of the marker field is checked against it).
  *
  * @internal
  */
@@ -35,6 +37,9 @@ final readonly class TaxonomyInstaller
 
     public const string ROLE = 'Taxonomies public read';
 
+    /** The identifier of the marker field in the content type. */
+    public const string MARKER_FIELD = 'taxonomy_entry';
+
     /** The user the role is given to (Anonymous). */
     private const int ANONYMOUS_USER = 10;
 
@@ -44,6 +49,10 @@ final readonly class TaxonomyInstaller
     public const string CREATED = 'created';
 
     public const string WOULD_CREATE = 'would create';
+
+    public const string ADDED_MARKER = 'added the marker field';
+
+    public const string WOULD_ADD_MARKER = 'would add the marker field';
 
     public function __construct(
         private TaxonomyConfigurationInterface $configuration,
@@ -65,31 +74,37 @@ final readonly class TaxonomyInstaller
     }
 
     /**
+     * @param string|null $contentType the identifier of the entry content type to create or mark (default: the one that carries the marker for the taxonomy, else `taxonomy_entry_<name>`)
+     *
      * @return array<string, string> the steps, in order, each "exists", "created" or (a dry run) "would create"
      *
-     * @throws InvalidArgumentException when the name cannot be a taxonomy
+     * @throws InvalidArgumentException when the name cannot be a taxonomy, or the taxonomy is not in the configuration
      */
-    public function install(string $taxonomy, string $label, bool $dryRun): array
+    public function install(string $taxonomy, string $label, bool $dryRun, ?string $contentType = null): array
     {
         if (!self::isValidName($taxonomy)) {
             throw new InvalidArgumentException(sprintf('"%s" cannot be the name of a taxonomy: lower case letters, digits and underscores, from a letter, 35 characters at most.', $taxonomy));
         }
+        if (!$this->configuration->hasTaxonomy($taxonomy)) {
+            throw new InvalidArgumentException(sprintf('The taxonomy "%s" is not in the configuration of the bundle: add it first (the marker field of its content type names it).', $taxonomy));
+        }
 
-        return $this->repository->sudo(fn (): array => $this->steps($taxonomy, $label, $dryRun));
+        return $this->repository->sudo(fn (): array => $this->steps($taxonomy, $label, $dryRun, $contentType));
     }
 
     /** @return array<string, string> */
-    private function steps(string $taxonomy, string $label, bool $dryRun): array
+    private function steps(string $taxonomy, string $label, bool $dryRun, ?string $contentType): array
     {
-        $type = $this->configuration->hasTaxonomy($taxonomy) ? $this->configuration->getContentType($taxonomy) : 'taxonomy_entry_'.$taxonomy;
-        $remoteId = $this->configuration->hasTaxonomy($taxonomy) ? $this->configuration->getParentLocationRemoteId($taxonomy) : 'taxonomy_'.$taxonomy.'_folder';
+        // The identifier taxonomy_entry_<name> only names a type that is created: the marker field is what makes it the type of the taxonomy.
+        $type = $contentType ?? ($this->configuration->hasEntryType($taxonomy) ? $this->configuration->getContentType($taxonomy) : 'taxonomy_entry_'.$taxonomy);
+        $remoteId = $this->configuration->getParentLocationRemoteId($taxonomy);
         $language = $this->languageService->getDefaultLanguageCode();
 
         $steps = [];
         $steps['content type group "'.self::GROUP.'"'] = $this->group($dryRun);
         $sectionId = null;
         $steps['section "'.self::SECTION.'"'] = $this->section($dryRun, $sectionId);
-        $steps['content type "'.$type.'"'] = $this->contentType($type, $label, $language, $dryRun);
+        $steps['content type "'.$type.'"'] = $this->contentType($type, $taxonomy, $label, $language, $dryRun);
         $steps['folder "'.$remoteId.'"'] = $this->folder($remoteId, $label, $language, $sectionId, $dryRun);
         $steps['role "'.self::ROLE.'"'] = $this->role($sectionId, $dryRun);
 
@@ -131,13 +146,15 @@ final readonly class TaxonomyInstaller
         return self::CREATED;
     }
 
-    private function contentType(string $identifier, string $label, string $language, bool $dryRun): string
+    private function contentType(string $identifier, string $taxonomy, string $label, string $language, bool $dryRun): string
     {
         try {
-            $this->contentTypeService->loadContentTypeByIdentifier($identifier);
-
-            return self::EXISTS;
+            $existing = $this->contentTypeService->loadContentTypeByIdentifier($identifier);
         } catch (NotFoundException) {
+            $existing = null;
+        }
+        if ($existing !== null) {
+            return $this->mark($existing, $taxonomy, $language, $dryRun);
         }
         if ($dryRun) {
             return self::WOULD_CREATE;
@@ -160,6 +177,7 @@ final readonly class TaxonomyInstaller
             ['identifier', 'ibexa_string', 'Identifier', 'Unique in the taxonomy; used in addresses and migrations', true, false, true],
             ['description', 'ibexa_text', 'Description', null, false, true, true],
             ['image', 'ibexa_image_asset', 'Image', null, false, false, false],
+            [self::MARKER_FIELD, EntryMarkerType::IDENTIFIER, 'Taxonomy entry', 'Makes the contents of this type the entries of the taxonomy (no value, not shown in the form)', false, false, false],
         ];
         foreach ($fields as $position => [$field, $fieldType, $name, $description, $required, $translatable, $searchable]) {
             $definition = $this->contentTypeService->newFieldDefinitionCreateStruct($field, $fieldType);
@@ -170,6 +188,9 @@ final readonly class TaxonomyInstaller
             $definition->isTranslatable = $translatable;
             $definition->isRequired = $required;
             $definition->isSearchable = $searchable;
+            if ($fieldType === EntryMarkerType::IDENTIFIER) {
+                $definition->fieldSettings = ['taxonomy' => $taxonomy];
+            }
             if ($fieldType === 'ibexa_string') {
                 $definition->validatorConfiguration = ['StringLengthValidator' => ['maxStringLength' => $field === 'name' ? 255 : 190, 'minStringLength' => false]];
             }
@@ -180,6 +201,36 @@ final readonly class TaxonomyInstaller
         $this->contentTypeService->publishContentTypeDraft($draft);
 
         return self::CREATED;
+    }
+
+    /** A content type that exists: left alone when it carries the marker of the taxonomy, given the marker when it carries none. */
+    private function mark(\Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType $type, string $taxonomy, string $language, bool $dryRun): string
+    {
+        foreach ($type->getFieldDefinitionsOfType(EntryMarkerType::IDENTIFIER) as $marker) {
+            $marked = $marker->getFieldSettings()['taxonomy'] ?? null;
+            if ($marked === $taxonomy) {
+                return self::EXISTS;
+            }
+
+            throw new InvalidArgumentException(sprintf('The content type "%s" already holds the entries of the taxonomy "%s".', $type->identifier, \is_string($marked) ? $marked : '?'));
+        }
+        if ($dryRun) {
+            return self::WOULD_ADD_MARKER;
+        }
+
+        $definition = $this->contentTypeService->newFieldDefinitionCreateStruct(self::MARKER_FIELD, EntryMarkerType::IDENTIFIER);
+        $definition->names = [$language => 'Taxonomy entry'];
+        $definition->fieldGroup = 'content';
+        $definition->position = 500;
+        $definition->isTranslatable = false;
+        $definition->isRequired = false;
+        $definition->isSearchable = false;
+        $definition->fieldSettings = ['taxonomy' => $taxonomy];
+        $draft = $this->contentTypeService->createContentTypeDraft($type);
+        $this->contentTypeService->addFieldDefinition($draft, $definition);
+        $this->contentTypeService->publishContentTypeDraft($draft);
+
+        return self::ADDED_MARKER;
     }
 
     private function folder(string $remoteId, string $label, string $language, ?int $sectionId, bool $dryRun): string

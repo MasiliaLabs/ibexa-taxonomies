@@ -1,4 +1,5 @@
 field_definition:
+    entry_taxonomy: 'La taxonomie dont les contenus de ce type sont les entrées'
     taxonomy: Taxonomie
     root_entry: "Limiter à la branche de cette entrée (facultatif)"
     root_entry_none: 'Toute la taxonomie'

@@ -55,6 +55,11 @@ final class TaxonomyServiceTest extends TestCase
                 return $taxonomy;
             }
 
+            public function hasEntryType(string $taxonomy): bool
+            {
+                return true;
+            }
+
             public function getContentType(string $taxonomy): string
             {
                 return 'taxonomy_entry';

@@ -18,8 +18,15 @@ interface TaxonomyConfigurationInterface
     /** The label shown in the admin. */
     public function getLabel(string $taxonomy): string;
 
-    /** The identifier of the content type of the entries of a taxonomy. */
+    /**
+     * The identifier of the content type of the entries of a taxonomy: the one that carries the field `masilia_taxonomy_entry` for it.
+     *
+     * @throws Exception\TaxonomyNotInstalled when no content type carries the marker for the taxonomy
+     */
     public function getContentType(string $taxonomy): string;
+
+    /** Whether a content type carries the marker for the taxonomy (it is installed): `getContentType` does not throw. */
+    public function hasEntryType(string $taxonomy): bool;
 
     /** The remote id of the location (a folder) that holds the contents of the entries of a taxonomy. */
     public function getParentLocationRemoteId(string $taxonomy): string;
