@@ -12,10 +12,13 @@ use Ibexa\Contracts\Core\Search\Embedding\EmbeddingConfigurationInterface;
 use Ibexa\Contracts\Core\Search\Embedding\EmbeddingProviderResolverInterface;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyNotFound;
+use Masilia\Contracts\IbexaTaxonomies\ScopeResolverInterface;
 use Masilia\Contracts\IbexaTaxonomies\Search\EntryEmbedding;
 use Masilia\Contracts\IbexaTaxonomies\Search\SortClause\EntrySimilarity;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
+use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
+use Masilia\IbexaTaxonomies\Security\TaxonomyTarget;
 use Masilia\IbexaTaxonomies\Tree\EntryReader;
 use Throwable;
 
@@ -48,6 +51,8 @@ final readonly class EntrySuggester
         private ContentTypeService $contentTypeService,
         private Repository $repository,
         private ConfigResolverInterface $configResolver,
+        private ?ScopeResolverInterface $scopes = null,
+        private ?TaxonomyAccess $access = null,
     ) {
     }
 
@@ -58,15 +63,16 @@ final readonly class EntrySuggester
     }
 
     /**
-     * @param list<int> $excludeIds  entries not to suggest (already chosen, or turned down)
-     * @param int       $rootEntryId only the entries of this branch (the branch limit of the field); 0 for all
+     * @param list<int>   $excludeIds  entries not to suggest (already chosen, or turned down)
+     * @param int         $rootEntryId only the entries of this branch (the branch limit of the field); 0 for all
+     * @param string|null $scope       the site, of a taxonomy that has entries per site (default: the current site; none: the sites the user may read)
      *
      * @return list<TaxonomyEntry> the nearest first
      *
      * @throws TaxonomyNotFound
      * @throws SuggestionUnavailable
      */
-    public function suggest(string $taxonomy, string $text, array $excludeIds = [], int $rootEntryId = 0, ?int $limit = null): array
+    public function suggest(string $taxonomy, string $text, array $excludeIds = [], int $rootEntryId = 0, ?int $limit = null, ?string $scope = null): array
     {
         if (!$this->configuration->hasTaxonomy($taxonomy)) {
             throw new TaxonomyNotFound($taxonomy);
@@ -78,6 +84,8 @@ final readonly class EntrySuggester
         if ($text === '') {
             return [];
         }
+        $scoped = $this->configuration->isScoped($taxonomy);
+        $scope = $scoped ? ($scope ?? $this->scopes?->currentScope($taxonomy)) : null;
 
         $limit = max(1, min(self::MAX_LIMIT, $limit ?? (int) $this->configResolver->getParameter('masilia_taxonomy.suggestions.limit')));
         $vector = $this->vectorOf(mb_substr($text, 0, self::MAX_TEXT));
@@ -110,6 +118,10 @@ final readonly class EntrySuggester
                 continue;
             }
             if ($rootEntryId > 0 && !$entry->isWithin($rootEntryId)) {
+                continue;
+            }
+            // The entries of the site of the content, or, with no site, the ones of the sites the user may read.
+            if ($scoped && ($scope !== null ? $entry->scope !== $scope : !($this->access?->canRead($taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE) ?? true))) {
                 continue;
             }
             $suggested[] = $entry;

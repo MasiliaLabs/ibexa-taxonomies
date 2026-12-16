@@ -26,17 +26,25 @@ interface EntryReader
      */
     public function findMany(array $ids): array;
 
+    /** The first entry with this identifier, in any scope of the taxonomy. */
     public function findByIdentifier(string $taxonomy, string $identifier): ?TaxonomyEntry;
+
+    /** The entry with this identifier in this scope (null: the entries that are in no scope: a global taxonomy, or what a scoped one had before it was split). */
+    public function findInScope(string $taxonomy, string $identifier, ?string $scope): ?TaxonomyEntry;
 
     public function findByRemoteId(string $remoteId): ?TaxonomyEntry;
 
-    /** @return list<TaxonomyEntry> all the entries of the taxonomy, in tree order */
-    public function all(string $taxonomy, bool $withHidden = false): array;
+    /**
+     * @param string|null $scope only the entries of this scope (site); null: every scope
+     *
+     * @return list<TaxonomyEntry> all the entries of the taxonomy, in tree order
+     */
+    public function all(string $taxonomy, bool $withHidden = false, ?string $scope = null): array;
 
-    public function count(string $taxonomy, bool $withHidden = false): int;
+    public function count(string $taxonomy, bool $withHidden = false, ?string $scope = null): int;
 
     /** @return list<TaxonomyEntry> */
-    public function roots(string $taxonomy, bool $withHidden = false): array;
+    public function roots(string $taxonomy, bool $withHidden = false, ?string $scope = null): array;
 
     /** @return list<TaxonomyEntry> */
     public function children(TaxonomyEntry $entry, bool $withHidden = false): array;

@@ -55,6 +55,21 @@ final class TaxonomyServiceTest extends TestCase
                 return $taxonomy;
             }
 
+            public function getScopes(string $taxonomy): array
+            {
+                return [];
+            }
+
+            public function isScoped(string $taxonomy): bool
+            {
+                return false;
+            }
+
+            public function getScopeFolderRemoteId(string $taxonomy, string $scope): string
+            {
+                return 'taxonomy_'.$taxonomy.'_'.$scope.'_folder';
+            }
+
             public function hasEntryType(string $taxonomy): bool
             {
                 return true;

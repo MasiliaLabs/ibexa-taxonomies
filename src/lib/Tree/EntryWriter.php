@@ -17,11 +17,12 @@ interface EntryWriter
     /**
      * @param array<string, string> $names        the name per language
      * @param array<string, string> $descriptions the description per language
-     * @param int|null              $parentId     the entry the new one goes under (null: the top of the taxonomy)
+     * @param int|null              $parentId     the entry the new one goes under (null: the top of the taxonomy, or of its scope)
+     * @param string|null           $scope        the scope the entry belongs to; with a parent the parent's scope is the one
      *
      * @return int the id of the new entry
      */
-    public function create(string $taxonomy, string $identifier, array $names, string $mainLanguage, ?int $parentId, array $descriptions, ?int $imageContentId, ?string $remoteId): int;
+    public function create(string $taxonomy, string $identifier, array $names, string $mainLanguage, ?int $parentId, array $descriptions, ?int $imageContentId, ?string $remoteId, ?string $scope = null): int;
 
     /**
      * A null argument is left as it is; $imageContentId 0 takes the image off.
@@ -38,11 +39,12 @@ interface EntryWriter
      * Sets the order of the children of an entry (null: the top of the taxonomy): they are sorted by priority, and the ids given take
      * the priorities 10, 20, 30… in that order. What is already in place is not written again.
      *
-     * @param list<int> $orderedIds all the children of the parent, in the order wanted
+     * @param list<int>   $orderedIds all the children of the parent, in the order wanted
+     * @param string|null $scope      the scope the roots belong to (when $parentId is null)
      *
      * @return int how many locations were (or, with $dryRun, would be) changed
      */
-    public function order(string $taxonomy, ?int $parentId, array $orderedIds, bool $dryRun = false): int;
+    public function order(string $taxonomy, ?int $parentId, array $orderedIds, bool $dryRun = false, ?string $scope = null): int;
 
     /**
      * Puts an entry last among its siblings and has its own children sorted by priority. Without $force, an entry that already has a

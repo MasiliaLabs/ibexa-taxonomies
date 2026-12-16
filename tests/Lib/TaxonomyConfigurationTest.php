@@ -94,4 +94,18 @@ final class TaxonomyConfigurationTest extends TestCase
         self::assertNull($configuration->getTaxonomyOfContentType('ghost_entry'));
         self::assertSame('tags', $configuration->getTaxonomyOfContentType('taxonomy_entry_tags'));
     }
+
+    public function testASiteListMakesATaxonomyScopedAndNamesTheFolderOfEachSite(): void
+    {
+        $configuration = $this->configuration(['taxonomies' => [
+            'tags' => ['label' => 'Tags', 'scopes' => ['site_group', 'mattcch_group']],
+            'categories' => 'Categories',
+        ]]);
+
+        self::assertTrue($configuration->isScoped('tags'));
+        self::assertSame(['site_group', 'mattcch_group'], $configuration->getScopes('tags'));
+        self::assertSame('taxonomy_tags_mattcch_group_folder', $configuration->getScopeFolderRemoteId('tags', 'mattcch_group'));
+        self::assertFalse($configuration->isScoped('categories'));
+        self::assertSame([], $configuration->getScopes('categories'));
+    }
 }

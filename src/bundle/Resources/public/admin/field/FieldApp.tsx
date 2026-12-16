@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 
-import { AdminProviders, Dialog, InlineInput, Muted } from '@masilia-admin-kit';
+import { AdminProviders, Dialog, DropdownField, InlineInput, Muted } from '@masilia-admin-kit';
 import { notify } from '@masilia-admin-kit/lib';
 import { Button } from '@masilia-admin-kit/ids';
 
@@ -8,7 +8,7 @@ import { createApi } from '../tree/api';
 import { t } from '../tree/messages';
 import { PickerTree } from '../tree/PickerTree';
 import { Portal } from '../tree/Portal';
-import type { NodeDto } from '../tree/types';
+import type { NodeDto, SiteOption } from '../tree/types';
 import { gatherText } from './gatherText';
 import { slugify } from '../js/slug.js';
 
@@ -17,6 +17,10 @@ export interface FieldConfig {
     api: string;
     taxonomy: string;
     rootEntryId: number;
+    /** The site of the content, of a taxonomy that has entries per site; null: the one of the siteaccess */
+    scope?: string | null;
+    /** The sites of a content that has a location in several (empty or absent: one site): the picker can switch between them */
+    sites?: SiteOption[];
     language: string | null;
     /** 0: no limit */
     maxEntries: number;
@@ -70,7 +74,10 @@ function languageOf(config: FieldConfig): string {
  * stands in for keeps the value, so the validation and the submit of the form are Symfony's.
  */
 export function FieldApp({ config, select }: { config: FieldConfig; select: HTMLSelectElement }): React.ReactElement {
-    const api = useMemo(() => createApi((input, init) => window.fetch(input, init), t('tree.failed'), config.api), [config.api]);
+    // A content in several sites may carry the entries of each: the picker (and what is created or suggested) follows the site chosen.
+    const [scope, setScope] = useState(config.scope ?? '');
+    const sites = config.sites ?? [];
+    const api = useMemo(() => createApi((input, init) => window.fetch(input, init), t('tree.failed'), config.api, scope), [config.api, scope]);
     const [chosen, setChosen] = useState<Chosen[]>(() => chosenOf(select));
     const [picking, setPicking] = useState<Chosen[] | null>(null);
     const [adding, setAdding] = useState(false);
@@ -247,6 +254,9 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
                         )}
                     >
                         {max > 1 ? <p><Muted>{t('field.hint', { max })}</Muted></p> : null}
+                        {sites.length > 1 ? (
+                            <DropdownField label={t('tree.site')} value={scope} options={sites.map((item) => ({ value: item.scope, label: item.label }))} onChange={setScope} />
+                        ) : null}
                         <PickerTree
                             api={api}
                             taxonomy={config.taxonomy}

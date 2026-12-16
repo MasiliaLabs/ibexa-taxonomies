@@ -31,6 +31,15 @@ interface TaxonomyConfigurationInterface
     /** The remote id of the location (a folder) that holds the contents of the entries of a taxonomy. */
     public function getParentLocationRemoteId(string $taxonomy): string;
 
+    /** @return list<string> the scopes (site groups) that have their own entries in the taxonomy; empty when the taxonomy is global */
+    public function getScopes(string $taxonomy): array;
+
+    /** Whether the taxonomy has entries per scope (site). */
+    public function isScoped(string $taxonomy): bool;
+
+    /** The remote id of the folder of a scope, below the folder of the taxonomy (`taxonomy_<taxonomy>_<scope>_folder`). */
+    public function getScopeFolderRemoteId(string $taxonomy, string $scope): string;
+
     /**
      * The fields of the content type that carry what the entry needs. name is required; description and image are used when the
      * content type has a field of that name. (The identifier is the marker field; the parent of an entry is the location of its content.)

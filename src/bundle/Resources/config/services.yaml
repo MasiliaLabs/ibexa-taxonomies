@@ -18,6 +18,15 @@ services:
             $entryTypes: '@Masilia\IbexaTaxonomies\Tree\EntryTypeResolver'
     Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface: '@Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration'
 
+    # The scope (site) of the current siteaccess: the site of masilia/ibexa-sites when it is installed, else the siteaccess groups.
+    Masilia\IbexaTaxonomies\Scope\ScopeResolver:
+        arguments:
+            $configuration: '@Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration'
+            $siteAccessService: '@Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface'
+            $currentSite: '@?Masilia\Contracts\IbexaSites\CurrentSite'
+            $adminGroup: '%admin_group_name%'
+    Masilia\Contracts\IbexaTaxonomies\ScopeResolverInterface: '@Masilia\IbexaTaxonomies\Scope\ScopeResolver'
+
     # The content type of a taxonomy is the one that carries the marker field: read from the content types, cached with a tag.
     Masilia\IbexaTaxonomies\Tree\ContentTypeEntryTypeResolver:
         arguments:
@@ -53,6 +62,7 @@ services:
     Masilia\IbexaTaxonomies\Service\TaxonomyService:
         arguments:
             $permissions: '@Ibexa\Contracts\Core\Repository\PermissionResolver'
+            $scopes: '@Masilia\IbexaTaxonomies\Scope\ScopeResolver'
     Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface:
         alias: Masilia\IbexaTaxonomies\Service\TaxonomyService
         public: true
@@ -164,9 +174,32 @@ services:
             $locationService: '@ibexa.api.service.location'
             $repository: '@ibexa.api.repository'
 
+    Masilia\IbexaTaxonomies\Event\AssignmentScopeGuardSubscriber:
+        arguments:
+            $contentService: '@ibexa.api.service.content'
+            $contentTypeService: '@ibexa.api.service.content_type'
+            $repository: '@ibexa.api.repository'
+
     Masilia\IbexaTaxonomies\Event\NewEntryOrderSubscriber:
         arguments:
             $contentTypeService: '@ibexa.api.service.content_type'
+            $repository: '@ibexa.api.repository'
+
+    Masilia\IbexaTaxonomies\Setup\EntryCopier: ~
+
+    Masilia\IbexaTaxonomies\Setup\EntryMover: ~
+
+    Masilia\IbexaTaxonomies\Setup\ScopeSplitter: ~
+
+    Masilia\IbexaTaxonomies\Scope\ContentScope:
+        arguments:
+            $locationService: '@ibexa.api.service.location'
+            $repository: '@ibexa.api.repository'
+            $sites: '@?Masilia\Contracts\IbexaSites\SiteReader'
+
+    Masilia\IbexaTaxonomies\Scope\ScopeFolders:
+        arguments:
+            $locationService: '@ibexa.api.service.location'
             $repository: '@ibexa.api.repository'
 
     Masilia\IbexaTaxonomies\Event\ContentEditValidationSubscriber: ~

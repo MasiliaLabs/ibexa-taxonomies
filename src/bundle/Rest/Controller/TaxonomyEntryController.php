@@ -26,6 +26,7 @@ use Masilia\IbexaTaxonomies\Rest\Values\CreatedTaxonomyEntry;
 use Masilia\IbexaTaxonomies\Rest\Values\TaxonomyEntryBulkResult;
 use Masilia\IbexaTaxonomies\Rest\Values\TaxonomyEntryList;
 use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
+use Masilia\IbexaTaxonomies\Security\TaxonomyTarget;
 use Masilia\IbexaTaxonomies\Service\BulkAssigner;
 use Masilia\IbexaTaxonomies\Tree\TreeApi;
 use Symfony\Component\HttpFoundation\Request;
@@ -75,7 +76,7 @@ final class TaxonomyEntryController extends RestController
     {
         $this->require('read');
         $entry = $this->entry($id);
-        $this->require('read', $entry->taxonomy);
+        $this->require('read', $entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE);
         [$offset, $limit] = $this->page($request);
 
         return new TaxonomyEntryList(
@@ -97,7 +98,7 @@ final class TaxonomyEntryController extends RestController
         } catch (TaxonomyEntryNotFound $e) {
             throw new NotFoundException('taxonomy entry', $e->getMessage());
         }
-        $this->require('read', $entry->taxonomy);
+        $this->require('read', $entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE);
 
         return $entry;
     }
@@ -108,7 +109,7 @@ final class TaxonomyEntryController extends RestController
     {
         $this->require('manage');
         $entry = $this->entry($id);
-        $this->require('manage', $entry->taxonomy);
+        $this->require('manage', $entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE);
         $struct = $this->input($request);
         if (!$struct instanceof TaxonomyEntryUpdateStruct) {
             throw new InvalidArgumentException('body', 'The body must be a TaxonomyEntryUpdate.');
@@ -172,7 +173,7 @@ final class TaxonomyEntryController extends RestController
         $this->require('read');
         $info = $this->contentService->loadContentInfo($contentId);
         $ids = array_values(array_unique(array_map(static fn ($assignment): int => $assignment->entryId, $this->assignments->loadAssignments($contentId, $info->currentVersionNo))));
-        $entries = array_values(array_filter($this->taxonomies->loadEntries($ids), fn (TaxonomyEntry $entry): bool => $this->access->canRead($entry->taxonomy)));
+        $entries = array_values(array_filter($this->taxonomies->loadEntries($ids), fn (TaxonomyEntry $entry): bool => $this->access->canRead($entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE)));
 
         return new TaxonomyEntryList($entries, 'masilia.rest.taxonomies.content_assignments', ['contentId' => $contentId], \count($entries));
     }
@@ -182,21 +183,26 @@ final class TaxonomyEntryController extends RestController
     {
         $this->require('read');
         $entry = $this->entry($id);
-        $this->require('read', $entry->taxonomy);
+        $this->require('read', $entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE);
 
         return $entry;
     }
 
     #[Route('/taxonomy/{taxonomy}/entries/identifier/{identifier}', name: 'masilia.rest.taxonomies.by_identifier', requirements: ['taxonomy' => '[a-z0-9_\-]+', 'identifier' => '[A-Za-z0-9_\-]+'], methods: ['GET'])]
-    public function loadByIdentifier(string $taxonomy, string $identifier): TaxonomyEntry
+    public function loadByIdentifier(string $taxonomy, string $identifier, ?Request $request = null): TaxonomyEntry
     {
         $this->require('read', $taxonomy);
+        // The same identifier may exist in several sites: `?scope=` says which one (without it, the first found).
+        $scope = $request?->query->getString('scope');
 
         try {
-            return $this->taxonomies->loadEntryByIdentifier($taxonomy, $identifier);
+            $entry = $this->taxonomies->loadEntryByIdentifier($taxonomy, $identifier, $scope === null || $scope === '' ? null : $scope);
         } catch (TaxonomyEntryNotFound $e) {
             throw new NotFoundException('taxonomy entry', $e->getMessage());
         }
+        $this->require('read', $entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE);
+
+        return $entry;
     }
 
     #[Route('/taxonomy/{taxonomy}/entries', name: 'masilia.rest.taxonomies.create', requirements: ['taxonomy' => '[a-z0-9_\-]+'], methods: ['POST'])]
@@ -223,7 +229,7 @@ final class TaxonomyEntryController extends RestController
     {
         $this->require('manage');
         $entry = $this->entry($id);
-        $this->require('manage', $entry->taxonomy);
+        $this->require('manage', $entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE);
         $input = $this->input($request);
         $parentId = is_array($input) ? ($input['parentId'] ?? null) : null;
 
@@ -239,7 +245,7 @@ final class TaxonomyEntryController extends RestController
     {
         $this->require('manage');
         $entry = $this->entry($id);
-        $this->require('manage', $entry->taxonomy);
+        $this->require('manage', $entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE);
         $limit = (int) $this->configResolver->getParameter('masilia_taxonomy.admin_ui.delete_subtree_size_limit');
         $size = 1 + \count($this->taxonomies->loadDescendants($entry, true));
         if ($limit > 0 && $size >= $limit) {
@@ -254,7 +260,7 @@ final class TaxonomyEntryController extends RestController
     {
         $this->require('assign');
         $entry = $this->entry($id);
-        $this->require('read', $entry->taxonomy);
+        $this->require('read', $entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE);
         $contentIds = $this->input($request);
         if (!\is_array($contentIds) || $contentIds === []) {
             throw new InvalidArgumentException('body', 'The body must be a TaxonomyEntryContents.');
@@ -324,11 +330,11 @@ final class TaxonomyEntryController extends RestController
     }
 
     /** The policy must be granted to the user at all and, once the taxonomy is known, for that taxonomy (the Taxonomy limitation). */
-    private function require(string $function, ?string $taxonomy = null): void
+    private function require(string $function, ?string $taxonomy = null, ?string $scope = null): void
     {
         $allowed = $this->permissions->hasAccess('masilia_taxonomy', $function) !== false;
         if ($allowed && $taxonomy !== null) {
-            $allowed = $function === 'manage' ? $this->access->canManage($taxonomy) : $this->access->canRead($taxonomy);
+            $allowed = $function === 'manage' ? $this->access->canManage($taxonomy, $scope) : $this->access->canRead($taxonomy, $scope);
         }
         if (!$allowed) {
             throw new UnauthorizedException('masilia_taxonomy', $function);

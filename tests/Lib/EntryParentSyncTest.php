@@ -33,6 +33,7 @@ use Masilia\IbexaTaxonomies\Event\ContentEventsSubscriber;
 use Masilia\IbexaTaxonomies\FieldType\EntryMarkerValue;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
 use Masilia\IbexaTaxonomies\Persistence\EntryParentGateway;
+use Masilia\IbexaTaxonomies\Scope\ScopeFolders;
 use Masilia\IbexaTaxonomies\Search\EntryReindexer;
 use Masilia\IbexaTaxonomies\Tests\Lib\Tree\InMemoryTree;
 use PHPUnit\Framework\TestCase;
@@ -129,7 +130,7 @@ final class EntryParentSyncTest extends TestCase
         $contentHandler->method('loadContentInfo')->willReturnCallback(static fn (int $id): PersistenceContentInfo => new PersistenceContentInfo(['id' => $id]));
         $persistence = $this->createStub(PersistenceHandler::class);
         $persistence->method('contentHandler')->willReturn($contentHandler);
-        $this->subscriber = new ContentEventsSubscriber($configuration, $this->tree, new AssignmentGateway($this->connection), $this->contents, $types, $locations, $repository, new EntryReindexer(new AssignmentGateway($this->connection), $indexer, $persistence), $this->parents);
+        $this->subscriber = new ContentEventsSubscriber($configuration, $this->tree, new AssignmentGateway($this->connection), $this->contents, $types, $locations, $repository, new EntryReindexer(new AssignmentGateway($this->connection), $indexer, $persistence), $this->parents, new ScopeFolders($configuration, $locations, $repository));
     }
 
     /** A published entry content whose marker field holds this parent. */

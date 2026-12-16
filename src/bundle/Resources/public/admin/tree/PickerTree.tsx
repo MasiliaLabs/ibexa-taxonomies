@@ -64,7 +64,7 @@ export function PickerTree(props: PickerTreeProps): React.ReactElement {
 
                     return;
                 }
-                setSeed({ root: { folder: null, nodes: [node], canManage: false, deleteLimit: 0 }, levels: { [ROOT]: [node] } });
+                setSeed({ root: { folder: null, nodes: [node], canManage: false, deleteLimit: 0, sites: [] }, levels: { [ROOT]: [node] } });
 
                 return;
             }

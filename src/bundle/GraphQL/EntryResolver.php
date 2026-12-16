@@ -13,6 +13,7 @@ use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\IbexaTaxonomies\FieldType\Value;
 use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
+use Masilia\IbexaTaxonomies\Security\TaxonomyTarget;
 
 /**
  * Resolves what a taxonomy field holds, and the parent of an entry, for the GraphQL schema (see MasiliaTaxonomy.types.yaml).
@@ -60,7 +61,7 @@ final readonly class EntryResolver
         } catch (TaxonomyEntryNotFound) {
             return null;
         }
-        if ($entry === null || $entry->taxonomy !== $taxonomy['name'] || ($entry->hidden && !$this->access->canManage($entry->taxonomy))) {
+        if ($entry === null || $entry->taxonomy !== $taxonomy['name'] || (!$this->access->canRead($entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE) || ($entry->hidden && !$this->access->canManage($entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE)))) {
             return null;
         }
 

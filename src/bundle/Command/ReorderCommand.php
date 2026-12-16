@@ -58,13 +58,17 @@ final class ReorderCommand extends Command
         foreach (\is_string($only) && $only !== '' ? [$only] : $this->configuration->getTaxonomies() as $taxonomy) {
             $this->entries->purge($taxonomy);
             $changed = 0;
-            $parents = [null, ...array_map(static fn (TaxonomyEntry $entry): int => $entry->id, $this->entries->all($taxonomy, true))];
-            foreach ($parents as $parentId) {
-                $siblings = $parentId === null ? $this->entries->roots($taxonomy, true) : $this->entries->children($this->entries->find($parentId) ?? throw new LogicException('entry vanished'), true);
+            // The top entries are ordered inside their own site folder: one list per scope (and the ones of no site).
+            $rootScopes = $this->configuration->isScoped($taxonomy) ? [...$this->configuration->getScopes($taxonomy), null] : [null];
+            $parents = [...array_map(static fn (?string $scope): array => [null, $scope], $rootScopes), ...array_map(static fn (TaxonomyEntry $entry): array => [$entry->id, $entry->scope], $this->entries->all($taxonomy, true))];
+            foreach ($parents as [$parentId, $scope]) {
+                $siblings = $parentId === null
+                    ? array_values(array_filter($this->entries->roots($taxonomy, true), static fn (TaxonomyEntry $entry): bool => $entry->scope === $scope))
+                    : $this->entries->children($this->entries->find($parentId) ?? throw new LogicException('entry vanished'), true);
                 if ($byName) {
                     usort($siblings, static fn (TaxonomyEntry $a, TaxonomyEntry $b): int => mb_strtolower($a->getName()) <=> mb_strtolower($b->getName()));
                 }
-                $changed += $this->writer->order($taxonomy, $parentId, array_map(static fn (TaxonomyEntry $entry): int => $entry->id, $siblings), $dryRun);
+                $changed += $this->writer->order($taxonomy, $parentId, array_map(static fn (TaxonomyEntry $entry): int => $entry->id, $siblings), $dryRun, $scope);
             }
             $total += $changed;
             $io->writeln(sprintf('%s: %d %s.', $taxonomy, $changed, $dryRun ? 'locations would change' : 'locations changed'));

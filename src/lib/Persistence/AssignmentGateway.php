@@ -105,6 +105,90 @@ class AssignmentGateway implements StorageGatewayInterface
         ));
     }
 
+    /** @return list<int> the contents that have the entry in any of their versions */
+    public function contentIdsByEntry(int $entryId): array
+    {
+        return array_map(intval(...), $this->connection->fetchFirstColumn('SELECT DISTINCT content_id FROM '.self::TABLE.' WHERE entry_id = :entry ORDER BY content_id', ['entry' => $entryId]));
+    }
+
+    /**
+     * Gives the contents another entry in the place of one (every version of them: the field is read from this table).
+     *
+     * @param list<int> $contentIds
+     *
+     * @return int the rows changed
+     */
+    public function repoint(int $fromEntryId, int $toEntryId, array $contentIds): int
+    {
+        if ($contentIds === []) {
+            return 0;
+        }
+
+        return (int) $this->connection->executeStatement(
+            'UPDATE '.self::TABLE.' SET entry_id = :to WHERE entry_id = :from AND content_id IN (:ids)',
+            ['to' => $toEntryId, 'from' => $fromEntryId, 'ids' => $contentIds],
+            ['ids' => ArrayParameterType::INTEGER],
+        );
+    }
+
+    /** @return list<array{content_id: int, version_no: int, field_id: int}> every assignment of the entry, in every version */
+    public function rowsOfEntry(int $entryId): array
+    {
+        $rows = [];
+        foreach ($this->connection->fetchAllAssociative('SELECT content_id, version_no, field_id FROM '.self::TABLE.' WHERE entry_id = :entry ORDER BY content_id, version_no, field_id', ['entry' => $entryId]) as $row) {
+            $rows[] = ['content_id' => (int) $row['content_id'], 'version_no' => (int) $row['version_no'], 'field_id' => (int) $row['field_id']];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The id of the field of another definition in the same version and language as a field: the field that takes the entries of a content when
+     * they pass from one taxonomy to another. Null when that version has no such field (it was added to the type after the version was made).
+     */
+    public function siblingFieldId(int $fieldId, int $versionNo, int $definitionId): ?int
+    {
+        $id = $this->connection->fetchOne(
+            'SELECT t.id FROM ibexa_content_field s INNER JOIN ibexa_content_field t ON t.contentobject_id = s.contentobject_id AND t.version = s.version AND t.language_code = s.language_code AND t.content_type_field_definition_id = :definition WHERE s.id = :field AND s.version = :version ORDER BY t.id LIMIT 1',
+            ['definition' => $definitionId, 'field' => $fieldId, 'version' => $versionNo],
+        );
+
+        return $id === false ? null : (int) $id;
+    }
+
+    /**
+     * Gives an assignment another entry and another field. When the target already has it (a merge), the row is simply dropped.
+     *
+     * @return bool false when the row was dropped because the target had it
+     */
+    public function moveRow(int $fromEntryId, int $contentId, int $versionNo, int $fieldId, int $toEntryId, int $toFieldId): bool
+    {
+        $key = ['content' => $contentId, 'version' => $versionNo];
+        $exists = $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM '.self::TABLE.' WHERE entry_id = :entry AND content_id = :content AND version_no = :version AND field_id = :field',
+            [...$key, 'entry' => $toEntryId, 'field' => $toFieldId],
+        );
+        if ((int) $exists > 0) {
+            $this->dropRow($fromEntryId, $contentId, $versionNo, $fieldId);
+
+            return false;
+        }
+        $this->connection->executeStatement(
+            'UPDATE '.self::TABLE.' SET entry_id = :to, field_id = :to_field WHERE entry_id = :from AND content_id = :content AND version_no = :version AND field_id = :field',
+            [...$key, 'to' => $toEntryId, 'to_field' => $toFieldId, 'from' => $fromEntryId, 'field' => $fieldId],
+        );
+
+        return true;
+    }
+
+    public function dropRow(int $entryId, int $contentId, int $versionNo, int $fieldId): void
+    {
+        $this->connection->executeStatement(
+            'DELETE FROM '.self::TABLE.' WHERE entry_id = :entry AND content_id = :content AND version_no = :version AND field_id = :field',
+            ['entry' => $entryId, 'content' => $contentId, 'version' => $versionNo, 'field' => $fieldId],
+        );
+    }
+
     /**
      * @param list<int> $entryIds
      *

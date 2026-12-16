@@ -13,8 +13,8 @@ use Masilia\IbexaTaxonomies\Tree\EntryTypeResolver;
 final readonly class TaxonomyConfiguration implements TaxonomyConfigurationInterface
 {
     /**
-     * @param array<string, array{label?: string, register_main_menu?: bool, assigned_content_tab?: bool, parent_location_remote_id?: string, field_mappings?: array{name?: string, description?: string, image?: string}}> $taxonomies    the settings of each taxonomy, by name
-     * @param array<string, list<string>>                                                                                                                                                                                   $siteaccessMap the taxonomies of a siteaccess or of a siteaccess group
+     * @param array<string, array{label?: string, register_main_menu?: bool, assigned_content_tab?: bool, parent_location_remote_id?: string, scopes?: list<string>, field_mappings?: array{name?: string, description?: string, image?: string}}> $taxonomies    the settings of each taxonomy, by name
+     * @param array<string, list<string>>                                                                                                                                                                                                          $siteaccessMap the taxonomies of a siteaccess or of a siteaccess group
      */
     public function __construct(
         private array $taxonomies,
@@ -72,6 +72,21 @@ final readonly class TaxonomyConfiguration implements TaxonomyConfigurationInter
     public function getParentLocationRemoteId(string $taxonomy): string
     {
         return $this->taxonomies[$taxonomy]['parent_location_remote_id'] ?? 'taxonomy_'.$taxonomy.'_folder';
+    }
+
+    public function getScopes(string $taxonomy): array
+    {
+        return array_values(array_unique($this->taxonomies[$taxonomy]['scopes'] ?? []));
+    }
+
+    public function isScoped(string $taxonomy): bool
+    {
+        return $this->getScopes($taxonomy) !== [];
+    }
+
+    public function getScopeFolderRemoteId(string $taxonomy, string $scope): string
+    {
+        return 'taxonomy_'.$taxonomy.'_'.$scope.'_folder';
     }
 
     public function getFieldMapping(string $taxonomy): array

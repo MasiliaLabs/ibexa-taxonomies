@@ -26,6 +26,9 @@ final class TaxonomyLimitationMapper extends MultipleSelectionBasedMapper implem
         $choices = [];
         foreach ($this->configuration->getTaxonomies() as $name) {
             $choices[$name] = $this->configuration->getLabel($name);
+            foreach ($this->configuration->getScopes($name) as $scope) {
+                $choices[$name.':'.$scope] = $this->configuration->getLabel($name).' › '.$scope;
+            }
         }
 
         return $choices;
@@ -33,8 +36,10 @@ final class TaxonomyLimitationMapper extends MultipleSelectionBasedMapper implem
 
     public function mapLimitationValue(Limitation $limitation): array
     {
+        $choices = $this->getSelectionChoices();
+
         return array_values(array_filter(
-            array_map(fn (string $name): ?string => \in_array($name, $this->configuration->getTaxonomies(), true) ? $this->configuration->getLabel($name) : null, $limitation->limitationValues),
+            array_map(static fn (string $value): ?string => $choices[$value] ?? null, $limitation->limitationValues),
             static fn (?string $label): bool => $label !== null,
         ));
     }

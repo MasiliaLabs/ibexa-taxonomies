@@ -58,6 +58,12 @@ class EntryParentGateway
         return $parents;
     }
 
+    /** Drops what the persistence cache holds of a content (after its fields were changed in the database). */
+    public function forgetContent(int $contentId): void
+    {
+        $this->cache->invalidateTags([sprintf(self::CONTENT_TAG, $contentId)]);
+    }
+
     public function update(int $contentId, ?int $parentId): void
     {
         $this->connection->executeStatement(
@@ -65,6 +71,6 @@ class EntryParentGateway
             ['parent' => $parentId, 'content' => $contentId, 'type' => EntryMarkerType::IDENTIFIER],
             ['parent' => $parentId === null ? ParameterType::NULL : ParameterType::INTEGER],
         );
-        $this->cache->invalidateTags([sprintf(self::CONTENT_TAG, $contentId)]);
+        $this->forgetContent($contentId);
     }
 }

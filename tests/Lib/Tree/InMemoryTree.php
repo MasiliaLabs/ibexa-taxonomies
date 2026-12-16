@@ -15,7 +15,7 @@ use Masilia\IbexaTaxonomies\Tree\EntryWriter;
  */
 final class InMemoryTree implements EntryReader, EntryWriter
 {
-    /** @var array<int, array{taxonomy: string, identifier: string, names: array<string, string>, main: string, parent: ?int, descriptions: array<string, string>, image: ?int, remote: ?string, hidden: bool, prio: int}> */
+    /** @var array<int, array{taxonomy: string, identifier: string, names: array<string, string>, main: string, parent: ?int, descriptions: array<string, string>, image: ?int, remote: ?string, hidden: bool, prio: int, scope: ?string}> */
     private array $rows = [];
 
     private int $next = 100;
@@ -23,11 +23,12 @@ final class InMemoryTree implements EntryReader, EntryWriter
     /** @var list<string> what was asked of the writer */
     public array $calls = [];
 
-    public function create(string $taxonomy, string $identifier, array $names, string $mainLanguage, ?int $parentId, array $descriptions, ?int $imageContentId, ?string $remoteId): int
+    public function create(string $taxonomy, string $identifier, array $names, string $mainLanguage, ?int $parentId, array $descriptions, ?int $imageContentId, ?string $remoteId, ?string $scope = null): int
     {
         $this->calls[] = 'create '.$identifier;
         $id = $this->next++;
-        $this->rows[$id] = ['taxonomy' => $taxonomy, 'identifier' => $identifier, 'names' => $names, 'main' => $mainLanguage, 'parent' => $parentId, 'descriptions' => $descriptions, 'image' => $imageContentId, 'remote' => $remoteId, 'hidden' => false, 'prio' => $this->lastPriority($taxonomy, $parentId) + 10];
+        $scope = $parentId === null ? $scope : ($this->rows[$parentId]['scope'] ?? null);
+        $this->rows[$id] = ['taxonomy' => $taxonomy, 'identifier' => $identifier, 'names' => $names, 'main' => $mainLanguage, 'parent' => $parentId, 'descriptions' => $descriptions, 'image' => $imageContentId, 'remote' => $remoteId, 'hidden' => false, 'prio' => $this->lastPriority($taxonomy, $parentId) + 10, 'scope' => $scope];
 
         return $id;
     }
@@ -55,7 +56,7 @@ final class InMemoryTree implements EntryReader, EntryWriter
         $this->rows[$entry->id]['prio'] = $this->lastPriority($entry->taxonomy, $parentId, $entry->id) + 10;
     }
 
-    public function order(string $taxonomy, ?int $parentId, array $orderedIds, bool $dryRun = false): int
+    public function order(string $taxonomy, ?int $parentId, array $orderedIds, bool $dryRun = false, ?string $scope = null): int
     {
         $this->calls[] = 'order '.implode(',', $orderedIds);
         $changed = 0;
@@ -122,6 +123,17 @@ final class InMemoryTree implements EntryReader, EntryWriter
         return null;
     }
 
+    public function findInScope(string $taxonomy, string $identifier, ?string $scope): ?TaxonomyEntry
+    {
+        foreach ($this->all($taxonomy, true) as $entry) {
+            if ($entry->identifier === $identifier && $entry->scope === $scope) {
+                return $entry;
+            }
+        }
+
+        return null;
+    }
+
     public function findByRemoteId(string $remoteId): ?TaxonomyEntry
     {
         foreach (array_unique(array_column($this->rows, 'taxonomy')) as $taxonomy) {
@@ -135,22 +147,25 @@ final class InMemoryTree implements EntryReader, EntryWriter
         return null;
     }
 
-    public function all(string $taxonomy, bool $withHidden = false): array
+    public function all(string $taxonomy, bool $withHidden = false, ?string $scope = null): array
     {
         $out = [];
         $this->walk($taxonomy, null, [], false, $out);
+        if ($scope !== null) {
+            $out = array_values(array_filter($out, static fn (TaxonomyEntry $e): bool => $e->scope === $scope));
+        }
 
         return $withHidden ? $out : array_values(array_filter($out, static fn (TaxonomyEntry $e): bool => !$e->hidden));
     }
 
-    public function count(string $taxonomy, bool $withHidden = false): int
+    public function count(string $taxonomy, bool $withHidden = false, ?string $scope = null): int
     {
-        return \count($this->all($taxonomy, $withHidden));
+        return \count($this->all($taxonomy, $withHidden, $scope));
     }
 
-    public function roots(string $taxonomy, bool $withHidden = false): array
+    public function roots(string $taxonomy, bool $withHidden = false, ?string $scope = null): array
     {
-        return array_values(array_filter($this->all($taxonomy, $withHidden), static fn (TaxonomyEntry $e): bool => $e->parentId === null));
+        return array_values(array_filter($this->all($taxonomy, $withHidden, $scope), static fn (TaxonomyEntry $e): bool => $e->parentId === null));
     }
 
     public function children(TaxonomyEntry $entry, bool $withHidden = false): array
@@ -194,7 +209,7 @@ final class InMemoryTree implements EntryReader, EntryWriter
         uksort($siblings, static fn (int $a, int $b): int => [$siblings[$a]['prio'], $a] <=> [$siblings[$b]['prio'], $b]);
         foreach ($siblings as $id => $row) {
             $hidden = $hiddenAbove || $row['hidden'];
-            $out[] = new TaxonomyEntry($id, $taxonomy, $row['identifier'], $row['names'], $row['main'], $parent, \count($path) + 1, $path, $row['remote'], $row['descriptions'], $row['image'], $hidden);
+            $out[] = new TaxonomyEntry($id, $taxonomy, $row['identifier'], $row['names'], $row['main'], $parent, \count($path) + 1, $path, $row['remote'], $row['descriptions'], $row['image'], $hidden, $row['scope']);
             $this->walk($taxonomy, $id, [...$path, $id], $hidden, $out);
         }
     }

@@ -23,7 +23,8 @@ use Masilia\IbexaTaxonomies\FieldType\EntryMarkerType;
  * Sets up what a taxonomy needs in the repository, whatever is already there being left as it is: the content type group and the section
  * of the entries, the content type of an entry (name, description, image and the marker field that holds the identifier and that makes it the type of the
  * taxonomy; a container; sorted by priority; a type that exists gets the marker when it lacks it), the folder that
- * holds the entries (outside every site, sorted by priority) and the role that lets the visitors read the section. The same steps as the
+ * holds the entries (outside every site, sorted by priority), the folder of each site (scope) of a taxonomy that has entries per site, and the
+ * role that lets the visitors read the section. The same steps as the
  * migrations 300 to 305 of the host, for a taxonomy added later. It does not touch the configuration of the bundle: the taxonomy must be
  * in it first (the setting of the marker field is checked against it).
  *
@@ -74,13 +75,14 @@ final readonly class TaxonomyInstaller
     }
 
     /**
-     * @param string|null $contentType the identifier of the entry content type to create or mark (default: the one that carries the marker for the taxonomy, else `taxonomy_entry_<name>`)
+     * @param string|null  $contentType the identifier of the entry content type to create or mark (default: the one that carries the marker for the taxonomy, else `taxonomy_entry_<name>`)
+     * @param list<string> $scopes      the sites whose folder to make (default: every scope of the taxonomy in the configuration)
      *
      * @return array<string, string> the steps, in order, each "exists", "created" or (a dry run) "would create"
      *
      * @throws InvalidArgumentException when the name cannot be a taxonomy, or the taxonomy is not in the configuration
      */
-    public function install(string $taxonomy, string $label, bool $dryRun, ?string $contentType = null): array
+    public function install(string $taxonomy, string $label, bool $dryRun, ?string $contentType = null, array $scopes = []): array
     {
         if (!self::isValidName($taxonomy)) {
             throw new InvalidArgumentException(sprintf('"%s" cannot be the name of a taxonomy: lower case letters, digits and underscores, from a letter, 35 characters at most.', $taxonomy));
@@ -89,11 +91,21 @@ final readonly class TaxonomyInstaller
             throw new InvalidArgumentException(sprintf('The taxonomy "%s" is not in the configuration of the bundle: add it first (the marker field of its content type names it).', $taxonomy));
         }
 
-        return $this->repository->sudo(fn (): array => $this->steps($taxonomy, $label, $dryRun, $contentType));
+        foreach ($scopes as $scope) {
+            if (!\in_array($scope, $this->configuration->getScopes($taxonomy), true)) {
+                throw new InvalidArgumentException(sprintf('"%s" is not a site of the taxonomy "%s" in the configuration (scopes: %s).', $scope, $taxonomy, $this->configuration->isScoped($taxonomy) ? implode(', ', $this->configuration->getScopes($taxonomy)) : 'none'));
+            }
+        }
+
+        return $this->repository->sudo(fn (): array => $this->steps($taxonomy, $label, $dryRun, $contentType, $scopes));
     }
 
-    /** @return array<string, string> */
-    private function steps(string $taxonomy, string $label, bool $dryRun, ?string $contentType): array
+    /**
+     * @param list<string> $scopes
+     *
+     * @return array<string, string>
+     */
+    private function steps(string $taxonomy, string $label, bool $dryRun, ?string $contentType, array $scopes): array
     {
         // The identifier taxonomy_entry_<name> only names a type that is created: the marker field is what makes it the type of the taxonomy.
         $type = $contentType ?? ($this->configuration->hasEntryType($taxonomy) ? $this->configuration->getContentType($taxonomy) : 'taxonomy_entry_'.$taxonomy);
@@ -106,6 +118,10 @@ final readonly class TaxonomyInstaller
         $steps['section "'.self::SECTION.'"'] = $this->section($dryRun, $sectionId);
         $steps['content type "'.$type.'"'] = $this->contentType($type, $taxonomy, $label, $language, $dryRun);
         $steps['folder "'.$remoteId.'"'] = $this->folder($remoteId, $label, $language, $sectionId, $dryRun);
+        foreach ($scopes !== [] ? $scopes : $this->configuration->getScopes($taxonomy) as $scope) {
+            $scopeRemoteId = $this->configuration->getScopeFolderRemoteId($taxonomy, $scope);
+            $steps['folder "'.$scopeRemoteId.'"'] = $this->folder($scopeRemoteId, $scope, $language, $sectionId, $dryRun, $remoteId);
+        }
         $steps['role "'.self::ROLE.'"'] = $this->role($sectionId, $dryRun);
 
         return $steps;
@@ -234,7 +250,8 @@ final readonly class TaxonomyInstaller
         return self::ADDED_MARKER;
     }
 
-    private function folder(string $remoteId, string $label, string $language, ?int $sectionId, bool $dryRun): string
+    /** @param string|null $parentRemoteId the folder it goes in (default: the root of the tree, outside every site) */
+    private function folder(string $remoteId, string $label, string $language, ?int $sectionId, bool $dryRun, ?string $parentRemoteId = null): string
     {
         try {
             $this->contentService->loadContentByRemoteId($remoteId);
@@ -251,8 +268,8 @@ final readonly class TaxonomyInstaller
         $struct->setField('short_name', $label);
         $struct->remoteId = $remoteId;
         $struct->sectionId = $sectionId;
-        // Under the root of the tree (outside every site), its entries in the order of their priority.
-        $location = $this->locationService->newLocationCreateStruct(1);
+        // Under the root of the tree (outside every site), or in the folder of the taxonomy for a site; its entries in the order of their priority.
+        $location = $this->locationService->newLocationCreateStruct($parentRemoteId === null ? 1 : $this->locationService->loadLocationByRemoteId($parentRemoteId)->id);
         $location->remoteId = $remoteId;
         $location->sortField = Location::SORT_FIELD_PRIORITY;
         $location->sortOrder = Location::SORT_ORDER_ASC;

@@ -23,12 +23,13 @@ final readonly class EntryFactory
     }
 
     /**
-     * @param list<int> $path   the ids of the ancestor entries, root first
-     * @param bool      $hidden whether the location of the entry is invisible
+     * @param list<int>   $path   the ids of the ancestor entries, root first
+     * @param bool        $hidden whether the location of the entry is invisible
+     * @param string|null $scope  the scope (site group) whose folder holds the entry
      *
      * @return TaxonomyEntry|null null when the content has no identifier (it cannot be told from another entry)
      */
-    public function create(Content $content, string $taxonomy, array $path, bool $hidden = false): ?TaxonomyEntry
+    public function create(Content $content, string $taxonomy, array $path, bool $hidden = false, ?string $scope = null): ?TaxonomyEntry
     {
         $mapping = $this->configuration->getFieldMapping($taxonomy);
         $identifier = trim(EntryMarkerFields::valueOf($content)->identifier);
@@ -67,6 +68,7 @@ final readonly class EntryFactory
             $descriptions,
             $imageContentId,
             $hidden,
+            $scope,
         );
     }
 }

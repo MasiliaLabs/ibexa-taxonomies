@@ -39,9 +39,9 @@ final readonly class ContentEntryWriter implements EntryWriter
     ) {
     }
 
-    public function create(string $taxonomy, string $identifier, array $names, string $mainLanguage, ?int $parentId, array $descriptions, ?int $imageContentId, ?string $remoteId): int
+    public function create(string $taxonomy, string $identifier, array $names, string $mainLanguage, ?int $parentId, array $descriptions, ?int $imageContentId, ?string $remoteId, ?string $scope = null): int
     {
-        return $this->repository->sudo(function () use ($taxonomy, $identifier, $names, $mainLanguage, $parentId, $descriptions, $imageContentId, $remoteId): int {
+        return $this->repository->sudo(function () use ($taxonomy, $identifier, $names, $mainLanguage, $parentId, $descriptions, $imageContentId, $remoteId, $scope): int {
             $type = $this->contentTypeService->loadContentTypeByIdentifier($this->configuration->getContentType($taxonomy));
             $mapping = $this->configuration->getFieldMapping($taxonomy);
             $struct = $this->contentService->newContentCreateStruct($type, $mainLanguage);
@@ -55,7 +55,7 @@ final readonly class ContentEntryWriter implements EntryWriter
             $this->setMarker($struct, $type, new EntryMarkerValue($identifier, $parentId));
             $this->apply($struct, $type, $mapping, $mainLanguage, $descriptions, $imageContentId);
 
-            $parent = $this->parentLocation($taxonomy, $parentId);
+            $parent = $this->parentLocation($taxonomy, $parentId, $scope);
             $draft = $this->contentService->createContent($struct, [$this->locationService->newLocationCreateStruct($parent->id)]);
 
             return $this->contentService->publishVersion($draft->versionInfo)->id;
@@ -92,16 +92,16 @@ final readonly class ContentEntryWriter implements EntryWriter
     {
         $this->repository->sudo(function () use ($entry, $parentId): void {
             $location = $this->locationService->loadLocation((int) $this->contentService->loadContentInfo($entry->id)->mainLocationId);
-            $this->locationService->moveSubtree($location, $this->parentLocation($entry->taxonomy, $parentId));
+            $this->locationService->moveSubtree($location, $this->parentLocation($entry->taxonomy, $parentId, $entry->scope));
             $this->placeLast($entry->id, true);
         });
     }
 
-    public function order(string $taxonomy, ?int $parentId, array $orderedIds, bool $dryRun = false): int
+    public function order(string $taxonomy, ?int $parentId, array $orderedIds, bool $dryRun = false, ?string $scope = null): int
     {
-        return $this->repository->sudo(function () use ($taxonomy, $parentId, $orderedIds, $dryRun): int {
+        return $this->repository->sudo(function () use ($taxonomy, $parentId, $orderedIds, $dryRun, $scope): int {
             $changed = 0;
-            $parent = $this->parentLocation($taxonomy, $parentId);
+            $parent = $this->parentLocation($taxonomy, $parentId, $scope);
             if ($parent->sortField !== Location::SORT_FIELD_PRIORITY || $parent->sortOrder !== Location::SORT_ORDER_ASC) {
                 ++$changed;
                 if (!$dryRun) {
@@ -170,11 +170,15 @@ final readonly class ContentEntryWriter implements EntryWriter
         });
     }
 
-    /** The location the entries of the parent go under: the one of the parent entry, or the folder of the taxonomy. */
-    private function parentLocation(string $taxonomy, ?int $parentId): Location
+    /** The location the entries of the parent go under: the one of the parent entry, or the folder of the scope, or the folder of the taxonomy. */
+    private function parentLocation(string $taxonomy, ?int $parentId, ?string $scope = null): Location
     {
         if ($parentId === null) {
-            return $this->locationService->loadLocationByRemoteId($this->configuration->getParentLocationRemoteId($taxonomy));
+            $remoteId = $scope !== null && $this->configuration->isScoped($taxonomy)
+                ? $this->configuration->getScopeFolderRemoteId($taxonomy, $scope)
+                : $this->configuration->getParentLocationRemoteId($taxonomy);
+
+            return $this->locationService->loadLocationByRemoteId($remoteId);
         }
 
         return $this->locationService->loadLocation((int) $this->contentService->loadContentInfo($parentId)->mainLocationId);

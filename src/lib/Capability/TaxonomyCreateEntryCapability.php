@@ -49,6 +49,7 @@ final class TaxonomyCreateEntryCapability extends AbstractCapability
             'required' => ['taxonomy', 'entries'],
             'properties' => [
                 'taxonomy' => ['type' => 'string'],
+                'scope' => ['type' => 'string', 'description' => 'The site, of a taxonomy that has entries per site (default: the site of the parent entry, else the current one)'],
                 'entries' => [
                     'type' => 'array',
                     'minItems' => 1,
@@ -110,6 +111,10 @@ final class TaxonomyCreateEntryCapability extends AbstractCapability
                     [(string) $entry['language'] => (string) $entry['name']],
                     (string) $entry['language'],
                     isset($entry['parent_id']) ? (int) $entry['parent_id'] : null,
+                    null,
+                    [],
+                    null,
+                    isset($arguments['scope']) ? (string) $arguments['scope'] : null,
                 ));
                 $created[] = ['id' => $new->id, 'identifier' => $new->identifier];
             } catch (Throwable $e) {

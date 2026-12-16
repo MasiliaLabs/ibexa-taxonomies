@@ -6,6 +6,8 @@
         api: path('masilia.ibexa_taxonomies.tree.root', { taxonomy: taxonomy })|replace({ ('/root/' ~ taxonomy): '' }),
         taxonomy: taxonomy,
         rootEntryId: root_entry_id,
+        scope: scope,
+        sites: sites,
         language: language_code,
         maxEntries: max_entries,
         multiple: multiple ? true : false,

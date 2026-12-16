@@ -42,11 +42,11 @@ final readonly class TreeApi
     /**
      * @return array{folder: array{contentId: int, locationId: int}|null, nodes: list<array<string, mixed>>}
      */
-    public function root(string $taxonomy, ?string $language, bool $withHidden): array
+    public function root(string $taxonomy, ?string $language, bool $withHidden, ?string $scope = null): array
     {
-        $roots = $this->taxonomies->loadRoots($taxonomy, $withHidden);
+        $roots = $this->taxonomies->loadRoots($taxonomy, $withHidden, $scope);
 
-        return ['folder' => $this->folder($taxonomy), 'nodes' => $this->nodes($roots, $language, $withHidden)];
+        return ['folder' => $this->folder($taxonomy, $scope), 'nodes' => $this->nodes($roots, $language, $withHidden)];
     }
 
     /**
@@ -67,9 +67,9 @@ final readonly class TreeApi
      *
      * @return array<int|string, list<array<string, mixed>>> the children by parent id ("root" for the top level)
      */
-    public function subtree(string $taxonomy, array $ids, ?string $language, bool $withHidden): array
+    public function subtree(string $taxonomy, array $ids, ?string $language, bool $withHidden, ?string $scope = null): array
     {
-        $levels = ['root' => $this->taxonomies->loadRoots($taxonomy, $withHidden)];
+        $levels = ['root' => $this->taxonomies->loadRoots($taxonomy, $withHidden, $scope)];
         foreach ($this->taxonomies->loadEntries($ids) as $entry) {
             if ($entry->taxonomy !== $taxonomy) {
                 continue;
@@ -95,7 +95,7 @@ final readonly class TreeApi
      *
      * @return list<array<string, mixed>> the nodes, each with "path": the names of the ancestors, root first
      */
-    public function search(string $taxonomy, string $query, ?string $language, bool $withHidden): array
+    public function search(string $taxonomy, string $query, ?string $language, bool $withHidden, ?string $scope = null): array
     {
         $needle = $this->fold($query);
         if (mb_strlen($needle) < 2) {
@@ -103,7 +103,7 @@ final readonly class TreeApi
         }
 
         $found = [];
-        foreach ($this->taxonomies->loadAllEntries($taxonomy, 0, null, $withHidden) as $entry) {
+        foreach ($this->taxonomies->loadAllEntries($taxonomy, 0, null, $withHidden, $scope) as $entry) {
             if (str_contains($this->fold($entry->identifier), $needle) || array_filter($entry->names, fn (string $name): bool => str_contains($this->fold($name), $needle)) !== []) {
                 $found[] = $entry;
                 if (\count($found) >= self::SEARCH_LIMIT) {
@@ -257,11 +257,12 @@ final readonly class TreeApi
         });
     }
 
-    /** @return array{contentId: int, locationId: int}|null the folder that holds the entries of the taxonomy */
-    private function folder(string $taxonomy): ?array
+    /** @return array{contentId: int, locationId: int}|null the folder that holds the entries of the taxonomy, or of its site when one is given (an entry made there is of that site) */
+    private function folder(string $taxonomy, ?string $scope = null): ?array
     {
+        $remoteId = $scope === null ? $this->configuration->getParentLocationRemoteId($taxonomy) : $this->configuration->getScopeFolderRemoteId($taxonomy, $scope);
         try {
-            $location = $this->repository->sudo(fn (): \Ibexa\Contracts\Core\Repository\Values\Content\Location => $this->locationService->loadLocationByRemoteId($this->configuration->getParentLocationRemoteId($taxonomy)));
+            $location = $this->repository->sudo(fn (): \Ibexa\Contracts\Core\Repository\Values\Content\Location => $this->locationService->loadLocationByRemoteId($remoteId));
         } catch (NotFoundException) {
             return null;
         }

@@ -18,7 +18,7 @@ final class ConfigurationFactory
         return self::with(['tags' => 'Tags']);
     }
 
-    /** @param array<string, string> $taxonomies the label of each taxonomy by name */
+    /** @param array<string, string|array<string, mixed>> $taxonomies the label of each taxonomy by name (or its whole configuration) */
     public static function with(array $taxonomies): TaxonomyConfiguration
     {
         $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => $taxonomies]]);

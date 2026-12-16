@@ -47,6 +47,7 @@ tree:
     search.clear: 'Clear the search'
     search.none: 'No entry matches.'
     language: 'Language of the names'
+    site: 'Site'
     drag: 'Move “%name%”'
     open: 'Open “%name%”'
     select: 'Select “%name%”'
@@ -107,3 +108,5 @@ entry_marker:
     identifier: 'Identifier'
     parent: 'Parent'
     no_parent: "(top level; move the entry in the tree)"
+menu:
+    taxonomies: Taxonomies

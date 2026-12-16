@@ -13,6 +13,9 @@ final class UniqueEntryIdentifier extends Constraint
 
     public ?string $taxonomy = null;
 
+    /** The scope (site) the entry is in: the identifier is free in this scope, not in the taxonomy. */
+    public ?string $scope = null;
+
     public function validatedBy(): string
     {
         return UniqueEntryIdentifierValidator::class;

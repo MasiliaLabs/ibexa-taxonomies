@@ -51,6 +51,7 @@
         "ibexa/solr": "^5.0.4",
         "masilia/ibexa-ai": "^3.1",
         "masilia/ibexa-dev-tools": "^1.0",
+        "masilia/ibexa-sites": "^1.0",
         "phpstan/phpstan": "^2.1",
         "phpunit/phpunit": "^11.5",
         "symfony/cache": "^7.4"
@@ -89,6 +90,7 @@
     "suggest": {
         "mrk-te/ibexa-migration-bundle2": "The migration step type: taxonomy_entry (create, load, update, delete an entry)",
         "ibexa/solr": "The taxonomy search criteria (TaxonomyEntryId, TaxonomySubtree) also work with the Solr search engine; the suggestions by embeddings need Solr 9.8+ and ibexa/solr 5.0.4 or later",
-        "masilia/ibexa-ai": "The assistant lists, finds, creates and assigns taxonomy entries (taxonomy.* capabilities)"
+        "masilia/ibexa-ai": "The assistant lists, finds, creates and assigns taxonomy entries (taxonomy.* capabilities)",
+        "masilia/ibexa-sites": "The scope (the site) of an admin or front siteaccess is found through the sites registry: with it a site group is the scope of its front and admin siteaccesses; without it only the siteaccess groups count"
     }
 }

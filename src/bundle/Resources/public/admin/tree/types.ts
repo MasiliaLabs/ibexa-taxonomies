@@ -23,6 +23,14 @@ export interface RootData {
     nodes: NodeDto[];
     canManage: boolean;
     deleteLimit: number;
+    /** The sites of the taxonomy that the user may read (empty for a taxonomy without sites) */
+    sites: SiteOption[];
+}
+
+/** A site the tree can show the entries of. */
+export interface SiteOption {
+    scope: string;
+    label: string;
 }
 
 export interface ChildrenData {
@@ -45,6 +53,8 @@ export interface TreeConfig {
     /** The address of the tree API, without a trailing slash */
     api: string;
     taxonomy: string;
+    /** The site of the page (null on the folder of the taxonomy): the tree opens on it */
+    scope?: string | null;
     label: string;
     /** The entry the page shows (0: none, the folder) */
     current: number;

@@ -11,6 +11,7 @@ export const DEFAULTS: Readonly<Record<string, string>> = {
     'tree.search.clear': 'Clear the search',
     'tree.search.none': 'No entry matches.',
     'tree.language': 'Language of the names',
+    'tree.site': 'Site',
     'tree.drag': 'Move “%name%”',
     'tree.open': 'Open “%name%”',
     'tree.select': 'Select “%name%”',

@@ -9,6 +9,7 @@ use Ibexa\Contracts\Core\Repository\ContentTypeService;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\IbexaTaxonomies\FieldType\AssignmentType;
 use Masilia\IbexaTaxonomies\FieldType\Value;
+use Masilia\IbexaTaxonomies\Scope\ContentScope;
 use Throwable;
 
 /**
@@ -22,6 +23,7 @@ final readonly class BulkAssigner
     public function __construct(
         private ContentService $contentService,
         private ContentTypeService $contentTypeService,
+        private ?ContentScope $contentScope = null,
     ) {
     }
 
@@ -94,6 +96,15 @@ final readonly class BulkAssigner
                 if ($add && !$entry->isWithin((int) ($settings['rootEntryId'] ?? 0))) {
                     $skipped[$contentId] = 'The entry is outside the branch this field is limited to.';
                     continue;
+                }
+
+                // An entry of a site is for the contents of that site.
+                if ($add && $entry->scope !== null) {
+                    $sites = $this->contentScope?->scopesOfContent($entry->taxonomy, $info) ?? [];
+                    if ($sites !== [] && !\in_array($entry->scope, $sites, true)) {
+                        $skipped[$contentId] = 'The entry belongs to another site than this content.';
+                        continue;
+                    }
                 }
 
                 $current = $this->contentService->loadContent($contentId)->getFieldValue($fieldIdentifier);

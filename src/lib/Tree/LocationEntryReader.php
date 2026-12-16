@@ -85,6 +85,17 @@ final class LocationEntryReader implements EntryReader
         return null;
     }
 
+    public function findInScope(string $taxonomy, string $identifier, ?string $scope): ?TaxonomyEntry
+    {
+        foreach ($this->tree($taxonomy) as $entry) {
+            if ($entry->identifier === $identifier && $entry->scope === $scope) {
+                return $entry;
+            }
+        }
+
+        return null;
+    }
+
     public function findByRemoteId(string $remoteId): ?TaxonomyEntry
     {
         foreach ($this->configuration->getTaxonomies() as $taxonomy) {
@@ -98,9 +109,12 @@ final class LocationEntryReader implements EntryReader
         return null;
     }
 
-    public function all(string $taxonomy, bool $withHidden = false): array
+    public function all(string $taxonomy, bool $withHidden = false, ?string $scope = null): array
     {
         $tree = $this->tree($taxonomy);
+        if ($scope !== null) {
+            $tree = array_values(array_filter($tree, static fn (TaxonomyEntry $entry): bool => $entry->scope === $scope));
+        }
 
         return $withHidden ? $tree : array_values(array_filter($tree, static fn (TaxonomyEntry $entry): bool => !$entry->hidden));
     }
@@ -111,7 +125,7 @@ final class LocationEntryReader implements EntryReader
         if (!isset($this->trees[$taxonomy])) {
             $this->trees[$taxonomy] = $this->cache === null
                 ? $this->read($taxonomy)
-                : $this->cache->get(self::tagOf($taxonomy).'.v2', function (ItemInterface $item) use ($taxonomy): array {
+                : $this->cache->get(self::tagOf($taxonomy).'.v3', function (ItemInterface $item) use ($taxonomy): array {
                     $item->tag([self::tagOf($taxonomy)]);
 
                     return $this->read($taxonomy);
@@ -125,14 +139,14 @@ final class LocationEntryReader implements EntryReader
         return $this->trees[$taxonomy];
     }
 
-    public function count(string $taxonomy, bool $withHidden = false): int
+    public function count(string $taxonomy, bool $withHidden = false, ?string $scope = null): int
     {
-        return \count($this->all($taxonomy, $withHidden));
+        return \count($this->all($taxonomy, $withHidden, $scope));
     }
 
-    public function roots(string $taxonomy, bool $withHidden = false): array
+    public function roots(string $taxonomy, bool $withHidden = false, ?string $scope = null): array
     {
-        return array_values(array_filter($this->all($taxonomy, $withHidden), static fn (TaxonomyEntry $entry): bool => $entry->parentId === null));
+        return array_values(array_filter($this->all($taxonomy, $withHidden, $scope), static fn (TaxonomyEntry $entry): bool => $entry->parentId === null));
     }
 
     public function children(TaxonomyEntry $entry, bool $withHidden = false): array
@@ -167,19 +181,27 @@ final class LocationEntryReader implements EntryReader
                 $languages[] = $language->languageCode;
             }
 
+            // A scoped taxonomy has a folder per scope below its own: what is below it has that scope; an entry directly below the taxonomy
+            // folder is in no scope (what the taxonomy had before it was split).
+            $scopeFolders = [];
+            foreach ($this->configuration->getScopes($taxonomy) as $scope) {
+                $scopeFolders[$this->configuration->getScopeFolderRemoteId($taxonomy, $scope)] = $scope;
+            }
+
             $entries = [];
-            $this->collect($taxonomy, $typeId, $languages, $folder, [], $entries);
+            $this->collect($taxonomy, $typeId, $languages, $folder, [], $entries, null, $scopeFolders);
 
             return $entries;
         });
     }
 
     /**
-     * @param list<string>        $languages
-     * @param list<int>           $path
-     * @param list<TaxonomyEntry> $entries
+     * @param list<string>          $languages
+     * @param list<int>             $path
+     * @param list<TaxonomyEntry>   $entries
+     * @param array<string, string> $scopeFolders the scope of each scope folder, by remote id (only looked for below the folder of the taxonomy)
      */
-    private function collect(string $taxonomy, int $typeId, array $languages, Location $parent, array $path, array &$entries): void
+    private function collect(string $taxonomy, int $typeId, array $languages, Location $parent, array $path, array &$entries, ?string $scope = null, array $scopeFolders = []): void
     {
         for ($offset = 0;; $offset += self::PAGE) {
             $page = $this->locationService->loadLocationChildren($parent, $offset, self::PAGE)->locations;
@@ -193,16 +215,20 @@ final class LocationEntryReader implements EntryReader
             $contents = $infos === [] ? [] : iterator_to_array($this->contentService->loadContentListByContentInfo(array_values($infos), $languages, false));
 
             foreach ($page as $location) {
+                if ($scopeFolders !== [] && isset($scopeFolders[$location->remoteId])) {
+                    $this->collect($taxonomy, $typeId, $languages, $location, [], $entries, $scopeFolders[$location->remoteId]);
+                    continue;
+                }
                 $content = $contents[$location->contentId] ?? null;
                 if ($content === null) {
                     continue;
                 }
-                $entry = $this->factory->create($content, $taxonomy, $path, $location->invisible);
+                $entry = $this->factory->create($content, $taxonomy, $path, $location->invisible, $scope);
                 if ($entry === null) {
                     continue;
                 }
                 $entries[] = $entry;
-                $this->collect($taxonomy, $typeId, $languages, $location, [...$path, $entry->id], $entries);
+                $this->collect($taxonomy, $typeId, $languages, $location, [...$path, $entry->id], $entries, $scope);
             }
 
             if (\count($page) < self::PAGE) {

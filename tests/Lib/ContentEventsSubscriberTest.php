@@ -38,6 +38,7 @@ use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Event\ContentEventsSubscriber;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
+use Masilia\IbexaTaxonomies\Scope\ScopeFolders;
 use Masilia\IbexaTaxonomies\Search\EntryReindexer;
 use Masilia\IbexaTaxonomies\Tests\Lib\Tree\ContentFixtures;
 use Masilia\IbexaTaxonomies\Tests\Lib\Tree\InMemoryTree;
@@ -108,7 +109,7 @@ final class ContentEventsSubscriberTest extends TestCase
         $persistence = $this->createStub(PersistenceHandler::class);
         $persistence->method('contentHandler')->willReturn($contentHandler);
         $reindexer = new EntryReindexer(new AssignmentGateway($this->connection), $indexer, $persistence);
-        $this->subscriber = new ContentEventsSubscriber($configuration, $this->tree, new AssignmentGateway($this->connection), $this->contents, $types, $locations, $repository, $reindexer, EntryParentSyncTest::gateway($this->connection));
+        $this->subscriber = new ContentEventsSubscriber($configuration, $this->tree, new AssignmentGateway($this->connection), $this->contents, $types, $locations, $repository, $reindexer, EntryParentSyncTest::gateway($this->connection), new ScopeFolders($configuration, $locations, $repository));
     }
 
     private function info(int $id, int $type): ContentInfo

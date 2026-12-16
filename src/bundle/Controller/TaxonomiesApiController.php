@@ -51,6 +51,10 @@ final class TaxonomiesApiController extends Controller
                 $this->names($body['names'] ?? null),
                 $main,
                 \is_int($body['parentId'] ?? null) ? $body['parentId'] : null,
+                null,
+                [],
+                null,
+                \is_string($body['scope'] ?? null) && $body['scope'] !== '' ? $body['scope'] : null,
             ));
         } catch (InvalidTaxonomyEntry|TaxonomyEntryNotFound $e) {
             return $this->invalid($e);

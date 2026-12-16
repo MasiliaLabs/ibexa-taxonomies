@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Masilia\IbexaTaxonomies\Tests\Lib\Suggestion;
 
 use Ibexa\Contracts\Core\Repository\ContentTypeService;
+use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\SearchService;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
@@ -19,9 +20,13 @@ use Ibexa\Core\Repository\Values\Content\Content;
 use Ibexa\Core\Repository\Values\Content\VersionInfo;
 use Ibexa\Core\Repository\Values\ContentType\ContentType;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyNotFound;
+use Masilia\Contracts\IbexaTaxonomies\ScopeResolverInterface;
 use Masilia\Contracts\IbexaTaxonomies\Search\EntryEmbedding;
 use Masilia\Contracts\IbexaTaxonomies\Search\SortClause\EntrySimilarity;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
+use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
+use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
+use Masilia\IbexaTaxonomies\Security\TaxonomyTarget;
 use Masilia\IbexaTaxonomies\Suggestion\EntrySuggester;
 use Masilia\IbexaTaxonomies\Suggestion\SuggestionUnavailable;
 use Masilia\IbexaTaxonomies\Tests\Lib\ConfigurationFactory;
@@ -35,11 +40,11 @@ final class EntrySuggesterTest extends TestCase
     private ?EmbeddingQuery $sent = null;
 
     /** @param list<int> $hits content ids the search returns, nearest first */
-    private function suggester(array $hits, bool $on = true, ?Throwable $searchFails = null): EntrySuggester
+    private function suggester(array $hits, bool $on = true, ?Throwable $searchFails = null, ?TaxonomyConfiguration $configuration = null, ?ScopeResolverInterface $current = null, ?TaxonomyAccess $access = null): EntrySuggester
     {
         $entries = [];
-        foreach ([1 => [0, false, [1]], 2 => [0, false, [1, 2]], 3 => [0, true, [3]], 4 => [2, false, [1, 2, 4]]] as $id => [$parent, $hidden, $path]) {
-            $entries[$id] = new TaxonomyEntry($id, 'tags', 'e'.$id, ['eng-GB' => 'Entry '.$id], 'eng-GB', $parent ?: null, \count($path) - 1, $path, hidden: $hidden);
+        foreach ([1 => [0, false, [1], null], 2 => [0, false, [1, 2], null], 3 => [0, true, [3], null], 4 => [2, false, [1, 2, 4], null], 5 => [0, false, [5], 'site_a_group'], 6 => [0, false, [6], 'site_b_group']] as $id => [$parent, $hidden, $path, $scope]) {
+            $entries[$id] = new TaxonomyEntry($id, 'tags', 'e'.$id, ['eng-GB' => 'Entry '.$id], 'eng-GB', $parent ?: null, \count($path) - 1, $path, hidden: $hidden, scope: $scope);
         }
         $reader = $this->createStub(EntryReader::class);
         $reader->method('findMany')->willReturnCallback(static fn (array $ids): array => array_intersect_key($entries, array_flip($ids)));
@@ -72,7 +77,7 @@ final class EntrySuggesterTest extends TestCase
             default => null,
         });
 
-        return new EntrySuggester(ConfigurationFactory::tags(), $reader, $providers, $models, $search, $types, $repository, $config);
+        return new EntrySuggester($configuration ?? ConfigurationFactory::tags(), $reader, $providers, $models, $search, $types, $repository, $config, $current, $access);
     }
 
     private function ids(array $entries): array
@@ -130,5 +135,36 @@ final class EntrySuggesterTest extends TestCase
     {
         $this->expectException(SuggestionUnavailable::class);
         $this->suggester([], true, new RuntimeException('Legacy has no vectors'))->suggest('tags', 'a text');
+    }
+
+    public function testTheSuggestionsAreTheEntriesOfTheSiteOfTheContent(): void
+    {
+        $configuration = ConfigurationFactory::with(['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']]]);
+        $suggester = $this->suggester([5, 6, 1], configuration: $configuration);
+
+        self::assertSame([5], $this->ids($suggester->suggest('tags', 'a text', [], 0, 5, 'site_a_group')));
+        self::assertSame([6], $this->ids($suggester->suggest('tags', 'a text', [], 0, 5, 'site_b_group')));
+    }
+
+    public function testWithoutASiteTheSiteOfTheSiteaccessIsUsedAndOtherwiseWhatTheUserMayRead(): void
+    {
+        $configuration = ConfigurationFactory::with(['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']]]);
+        $current = new class implements ScopeResolverInterface {
+            public ?string $scope = 'site_b_group';
+
+            public function currentScope(string $taxonomy): ?string
+            {
+                return $this->scope;
+            }
+        };
+        $suggester = $this->suggester([5, 6, 1], configuration: $configuration, current: $current);
+        self::assertSame([6], $this->ids($suggester->suggest('tags', 'a text', [], 0, 5)));
+
+        // The shared admin: no current site; a user who reads site A only sees its entries.
+        $current->scope = null;
+        $permissions = $this->createStub(PermissionResolver::class);
+        $permissions->method('canUser')->willReturnCallback(static fn (string $module, string $function, object $target): bool => $target instanceof TaxonomyTarget && $target->scope === 'site_a_group');
+        $suggester = $this->suggester([5, 6, 1], configuration: $configuration, current: $current, access: new TaxonomyAccess($permissions));
+        self::assertSame([5], $this->ids($suggester->suggest('tags', 'a text', [], 0, 5)));
     }
 }

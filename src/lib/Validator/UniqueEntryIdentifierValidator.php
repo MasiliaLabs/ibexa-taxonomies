@@ -30,7 +30,7 @@ final class UniqueEntryIdentifierValidator extends ConstraintValidator
         if ($identifier === '' || $identifier === trim((string) ($value->getField()->value ?? ''))) {
             return;
         }
-        if ($this->entries->findByIdentifier($constraint->taxonomy, $identifier) === null) {
+        if ($this->entries->findInScope($constraint->taxonomy, $identifier, $constraint->scope) === null) {
             return;
         }
 

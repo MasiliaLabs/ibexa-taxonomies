@@ -12,6 +12,9 @@ use Masilia\Contracts\IbexaAi\Os\Preview;
 use Masilia\Contracts\IbexaAi\Os\Risk;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\IbexaTaxonomies\FieldType\AssignmentType;
+use Masilia\IbexaTaxonomies\Scope\ContentScope;
+use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
+use Masilia\IbexaTaxonomies\Security\TaxonomyTarget;
 
 /** @internal */
 final class TaxonomyAssignCapability extends AbstractCapability
@@ -20,6 +23,8 @@ final class TaxonomyAssignCapability extends AbstractCapability
         private readonly TaxonomyServiceInterface $taxonomies,
         private readonly ContentService $contentService,
         private readonly ContentTypeService $contentTypeService,
+        private readonly ?TaxonomyAccess $access = null,
+        private readonly ?ContentScope $contentScope = null,
     ) {
     }
 
@@ -74,6 +79,7 @@ final class TaxonomyAssignCapability extends AbstractCapability
         $taxonomy = (string) ($definition->getFieldSettings()['taxonomy'] ?? '');
         $rootId = (int) ($definition->getFieldSettings()['rootEntryId'] ?? 0);
         $entries = $this->taxonomies->loadEntries(array_values(array_map(intval(...), (array) ($arguments['entry_ids'] ?? []))));
+        $sites = isset($arguments['content_id']) ? $this->contentScope?->scopesOfContent($taxonomy, $info) ?? [] : [];
         foreach ((array) ($arguments['entry_ids'] ?? []) as $id) {
             if (!isset($entries[(int) $id])) {
                 return sprintf('The entry %d does not exist.', (int) $id);
@@ -83,6 +89,12 @@ final class TaxonomyAssignCapability extends AbstractCapability
             }
             if (!$entries[(int) $id]->isWithin($rootId)) {
                 return sprintf('The entry %d is not in the branch this field is limited to (entry %d and below).', (int) $id, $rootId);
+            }
+            if ($this->access !== null && !$this->access->canRead($taxonomy, $entries[(int) $id]->scope ?? TaxonomyTarget::NO_SCOPE)) {
+                return sprintf('You may not read the entry %d.', (int) $id);
+            }
+            if ($sites !== [] && $entries[(int) $id]->scope !== null && !\in_array($entries[(int) $id]->scope, $sites, true)) {
+                return sprintf('The entry %d belongs to another site (%s) than this content (%s).', (int) $id, $entries[(int) $id]->scope, implode(', ', $sites));
             }
         }
 

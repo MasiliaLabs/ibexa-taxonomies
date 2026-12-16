@@ -27,6 +27,7 @@ use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryUpdateStruct;
  *     descriptions: { eng-GB: … }
  *     image_content_id: 123
  *     remote_id: energy
+ *     scope: mattcch_group                              # the site, of a taxonomy that has entries per site (also in `match`); default: the one of the parent, else of the siteaccess
  *     references:
  *       - { identifier: energy_id, attribute: id }      # then 'reference:energy_id' (e.g. rootEntryId of a field setting)
  *
@@ -67,6 +68,7 @@ final class TaxonomyEntryExecutor extends RepositoryExecutor
                 isset($step->dsl['remote_id']) ? (string) $this->resolveReference($step->dsl['remote_id']) : null,
                 isset($step->dsl['descriptions']) ? array_map(strval(...), (array) $this->resolveReferencesRecursively($step->dsl['descriptions'])) : [],
                 isset($step->dsl['image_content_id']) ? (int) $this->resolveReference($step->dsl['image_content_id']) : null,
+                isset($step->dsl['scope']) ? (string) $this->resolveReference($step->dsl['scope']) : null,
             ));
         } catch (InvalidTaxonomyEntry|TaxonomyEntryNotFound $e) {
             throw new MigrationBundleException($e->getMessage(), 0, $e);
@@ -140,7 +142,7 @@ final class TaxonomyEntryExecutor extends RepositoryExecutor
                 return $this->taxonomies->loadEntryByRemoteId((string) $match['remote_id']);
             }
             if (isset($match['identifier']) && ($match['taxonomy'] ?? $defaultTaxonomy) !== null) {
-                return $this->taxonomies->loadEntryByIdentifier((string) ($match['taxonomy'] ?? $defaultTaxonomy), (string) $match['identifier']);
+                return $this->taxonomies->loadEntryByIdentifier((string) ($match['taxonomy'] ?? $defaultTaxonomy), (string) $match['identifier'], isset($match['scope']) ? (string) $match['scope'] : null);
             }
         } catch (TaxonomyEntryNotFound $e) {
             throw new MigrationBundleException("No taxonomy entry matches the $where: ".$e->getMessage(), 0, $e);

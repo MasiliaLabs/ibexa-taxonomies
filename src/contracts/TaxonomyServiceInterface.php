@@ -23,7 +23,7 @@ interface TaxonomyServiceInterface
     public function loadEntryByContentId(int $contentId): TaxonomyEntry;
 
     /** @throws Exception\TaxonomyEntryNotFound */
-    public function loadEntryByIdentifier(string $taxonomy, string $identifier): TaxonomyEntry;
+    public function loadEntryByIdentifier(string $taxonomy, string $identifier, ?string $scope = null): TaxonomyEntry;
 
     /** @throws Exception\TaxonomyEntryNotFound */
     public function loadEntryByRemoteId(string $remoteId): TaxonomyEntry;
@@ -40,7 +40,7 @@ interface TaxonomyServiceInterface
      *
      * @return list<TaxonomyEntry> the entries without parent, in tree order
      */
-    public function loadRoots(string $taxonomy, bool $includeHidden = false): array;
+    public function loadRoots(string $taxonomy, bool $includeHidden = false, ?string $scope = null): array;
 
     /** @return list<TaxonomyEntry> the children in their order (manual: by priority), from $offset, at most $limit of them (null: all) */
     public function loadChildren(TaxonomyEntry $entry, bool $includeHidden = false, int $offset = 0, ?int $limit = null): array;
@@ -51,9 +51,9 @@ interface TaxonomyServiceInterface
     public function loadDescendants(TaxonomyEntry $entry, bool $includeHidden = false): array;
 
     /** @return list<TaxonomyEntry> every entry of the taxonomy, in tree order (the parent before its children) */
-    public function loadAllEntries(string $taxonomy, int $offset = 0, ?int $limit = null, bool $includeHidden = false): array;
+    public function loadAllEntries(string $taxonomy, int $offset = 0, ?int $limit = null, bool $includeHidden = false, ?string $scope = null): array;
 
-    public function countAllEntries(string $taxonomy, bool $includeHidden = false): int;
+    public function countAllEntries(string $taxonomy, bool $includeHidden = false, ?string $scope = null): int;
 
     /** @return list<TaxonomyEntry> the ancestors then the entry itself, root first */
     public function getPath(TaxonomyEntry $entry): array;

@@ -117,8 +117,15 @@ final readonly class ContentTypeGuardSubscriber implements EventSubscriberInterf
             throw new InvalidArgumentException('$fieldDefinitionUpdateStruct', 'The taxonomy entry field cannot be translatable: the identifier is the same in every language.');
         }
         $taxonomy = $struct->fieldSettings['taxonomy'] ?? null;
-        if ($taxonomy !== null && $taxonomy !== ($field->getFieldSettings()['taxonomy'] ?? null) && $this->contentTypeService->isContentTypeUsed($event->getContentTypeDraft())) {
-            throw new InvalidArgumentException('$fieldDefinitionUpdateStruct', 'The taxonomy of the entry field cannot change while the content type has contents.');
+        $current = $field->getFieldSettings()['taxonomy'] ?? null;
+        if ($taxonomy === null || $taxonomy === $current || !$this->contentTypeService->isContentTypeUsed($event->getContentTypeDraft())) {
+            return;
+        }
+        // A taxonomy that was renamed in the configuration: the entries of the old name are the entries of the new one, nothing is repointed
+        // to a taxonomy that exists. Any other change would make the entries of one taxonomy appear in another.
+        $renamed = \is_string($current) && !$this->configuration->hasTaxonomy($current) && \is_string($taxonomy) && $this->configuration->hasTaxonomy($taxonomy);
+        if (!$renamed) {
+            throw new InvalidArgumentException('$fieldDefinitionUpdateStruct', 'The taxonomy of the entry field cannot change while the content type has contents (unless the taxonomy was renamed in the configuration).');
         }
     }
 

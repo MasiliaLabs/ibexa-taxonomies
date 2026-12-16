@@ -19,6 +19,7 @@ use Masilia\Contracts\IbexaTaxonomies\Event\BeforeUpdateEntryEvent;
 use Masilia\Contracts\IbexaTaxonomies\Exception\InvalidTaxonomyEntry;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyNotFound;
+use Masilia\Contracts\IbexaTaxonomies\ScopeResolverInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
@@ -46,6 +47,7 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
         private TaxonomyConfigurationInterface $configuration,
         private EventDispatcherInterface $dispatcher,
         private ?PermissionResolver $permissions = null,
+        private ?ScopeResolverInterface $scopes = null,
     ) {
     }
 
@@ -55,9 +57,9 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
     }
 
     /** The manage policy, with its Taxonomy limitation, for this taxonomy (a service run without a user, such as a test, is not checked). */
-    private function requireManage(string $taxonomy): void
+    private function requireManage(string $taxonomy, ?string $scope = null): void
     {
-        if ($this->permissions !== null && !$this->permissions->canUser('masilia_taxonomy', 'manage', new TaxonomyTarget($taxonomy))) {
+        if ($this->permissions !== null && !$this->permissions->canUser('masilia_taxonomy', 'manage', new TaxonomyTarget($taxonomy, $scope))) {
             throw new UnauthorizedException('masilia_taxonomy', 'manage');
         }
     }
@@ -67,9 +69,21 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
         return $this->loadEntry($contentId);
     }
 
-    public function loadEntryByIdentifier(string $taxonomy, string $identifier): TaxonomyEntry
+    public function loadEntryByIdentifier(string $taxonomy, string $identifier, ?string $scope = null): TaxonomyEntry
     {
-        return $this->entries->findByIdentifier($taxonomy, $identifier) ?? throw TaxonomyEntryNotFound::withIdentifier($taxonomy, $identifier);
+        $scope = $this->readScope($taxonomy, $scope);
+        if ($scope === null && $this->limitedBySite($taxonomy)) {
+            // In the admin no site is given: an identifier that exists in several sites is the one of the first site the user may read.
+            foreach ($this->configuration->getScopes($taxonomy) as $candidate) {
+                $found = $this->permissions?->canUser('masilia_taxonomy', 'read', new TaxonomyTarget($taxonomy, $candidate)) === true ? $this->entries->findInScope($taxonomy, $identifier, $candidate) : null;
+                if ($found !== null) {
+                    return $found;
+                }
+            }
+        }
+        $entry = $scope !== null ? $this->entries->findInScope($taxonomy, $identifier, $scope) : $this->entries->findByIdentifier($taxonomy, $identifier);
+
+        return $entry ?? throw TaxonomyEntryNotFound::withIdentifier($taxonomy, $identifier);
     }
 
     public function loadEntryByRemoteId(string $remoteId): TaxonomyEntry
@@ -82,11 +96,13 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
         return $this->entries->findMany($ids);
     }
 
-    public function loadRoots(string $taxonomy, bool $includeHidden = false): array
+    public function loadRoots(string $taxonomy, bool $includeHidden = false, ?string $scope = null): array
     {
         $this->assertTaxonomy($taxonomy);
 
-        return $this->entries->roots($taxonomy, $includeHidden);
+        $scope = $this->readScope($taxonomy, $scope);
+
+        return $this->onlyReadable($taxonomy, $scope, $this->entries->roots($taxonomy, $includeHidden, $scope));
     }
 
     public function loadChildren(TaxonomyEntry $entry, bool $includeHidden = false, int $offset = 0, ?int $limit = null): array
@@ -104,18 +120,25 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
         return $this->entries->descendants($entry, $includeHidden);
     }
 
-    public function loadAllEntries(string $taxonomy, int $offset = 0, ?int $limit = null, bool $includeHidden = false): array
+    public function loadAllEntries(string $taxonomy, int $offset = 0, ?int $limit = null, bool $includeHidden = false, ?string $scope = null): array
     {
         $this->assertTaxonomy($taxonomy);
 
-        return array_slice($this->entries->all($taxonomy, $includeHidden), $offset, $limit);
+        $scope = $this->readScope($taxonomy, $scope);
+
+        return array_slice($this->onlyReadable($taxonomy, $scope, $this->entries->all($taxonomy, $includeHidden, $scope)), $offset, $limit);
     }
 
-    public function countAllEntries(string $taxonomy, bool $includeHidden = false): int
+    public function countAllEntries(string $taxonomy, bool $includeHidden = false, ?string $scope = null): int
     {
         $this->assertTaxonomy($taxonomy);
 
-        return $this->entries->count($taxonomy, $includeHidden);
+        $scope = $this->readScope($taxonomy, $scope);
+        if ($scope !== null || !$this->limitedBySite($taxonomy)) {
+            return $this->entries->count($taxonomy, $includeHidden, $scope);
+        }
+
+        return \count($this->onlyReadable($taxonomy, $scope, $this->entries->all($taxonomy, $includeHidden)));
     }
 
     public function getPath(TaxonomyEntry $entry): array
@@ -127,13 +150,15 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
 
     public function createEntry(TaxonomyEntryCreateStruct $struct): TaxonomyEntry
     {
-        $this->requireManage($struct->taxonomy);
         $this->assertTaxonomy($struct->taxonomy);
+        // The scope (the site of the entry) is known before the check: the role may be limited to some sites.
+        $scope = $this->writeScope($struct->taxonomy, $struct->parentId, $struct->scope);
+        $this->requireManage($struct->taxonomy, $scope);
         $identifier = $this->checkIdentifier($struct->identifier);
         $names = $this->checkNames($struct->names, $struct->mainLanguageCode);
         $this->assertParent($struct->taxonomy, $struct->parentId, null);
-        $this->assertIdentifierFree($struct->taxonomy, $identifier, null);
-        $this->assertNamesFree($struct->taxonomy, $struct->parentId, $names, null);
+        $this->assertIdentifierFree($struct->taxonomy, $identifier, $scope, null);
+        $this->assertNamesFree($struct->taxonomy, $struct->parentId, $names, null, $scope);
 
         $this->dispatcher->dispatch(new BeforeCreateEntryEvent($struct));
 
@@ -146,6 +171,7 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
             $this->checkDescriptions($struct->descriptions),
             $struct->imageContentId !== null && $struct->imageContentId > 0 ? $struct->imageContentId : null,
             $struct->remoteId,
+            $scope,
         );
 
         $entry = $this->loadEntry($id);
@@ -156,18 +182,18 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
 
     public function updateEntry(TaxonomyEntry $entry, TaxonomyEntryUpdateStruct $struct): TaxonomyEntry
     {
-        $this->requireManage($entry->taxonomy);
+        $this->requireManage($entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE);
         $current = $this->loadEntry($entry->id);
 
         $identifier = null;
         if ($struct->identifier !== null && $struct->identifier !== $current->identifier) {
             $identifier = $this->checkIdentifier($struct->identifier);
-            $this->assertIdentifierFree($current->taxonomy, $identifier, $current->id);
+            $this->assertIdentifierFree($current->taxonomy, $identifier, $current->scope, $current->id);
         }
         $names = null;
         if ($struct->names !== null) {
             $names = $this->checkNames($struct->names, $current->mainLanguageCode);
-            $this->assertNamesFree($current->taxonomy, $current->parentId, $names, $current->id);
+            $this->assertNamesFree($current->taxonomy, $current->parentId, $names, $current->id, $current->scope);
         }
         $descriptions = $struct->descriptions === null ? null : $this->checkDescriptions($struct->descriptions);
 
@@ -185,18 +211,21 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
 
     public function moveEntry(TaxonomyEntry $entry, ?TaxonomyEntry $newParent): TaxonomyEntry
     {
-        $this->requireManage($entry->taxonomy);
+        $this->requireManage($entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE);
         $current = $this->loadEntry($entry->id);
         if ($newParent !== null) {
             $newParent = $this->loadEntry($newParent->id);
             if ($newParent->taxonomy !== $current->taxonomy) {
                 throw new InvalidTaxonomyEntry('An entry cannot move to another taxonomy.');
             }
+            if ($newParent->scope !== $current->scope) {
+                throw new InvalidTaxonomyEntry('An entry cannot move to another site (scope).');
+            }
             if ($newParent->id === $current->id || \in_array($current->id, $newParent->path, true)) {
                 throw new InvalidTaxonomyEntry('An entry cannot move into itself or below itself.');
             }
         }
-        $this->assertNamesFree($current->taxonomy, $newParent?->id, $current->names, $current->id);
+        $this->assertNamesFree($current->taxonomy, $newParent?->id, $current->names, $current->id, $current->scope);
 
         $this->dispatcher->dispatch(new BeforeMoveEntryEvent($current, $newParent));
 
@@ -213,11 +242,14 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
         if ($position !== self::MOVE_POSITION_PREV && $position !== self::MOVE_POSITION_NEXT) {
             throw new InvalidTaxonomyEntry(sprintf('The position must be "%s" or "%s".', self::MOVE_POSITION_PREV, self::MOVE_POSITION_NEXT));
         }
-        $this->requireManage($entry->taxonomy);
+        $this->requireManage($entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE);
         $current = $this->loadEntry($entry->id);
         $sibling = $this->loadEntry($sibling->id);
         if ($sibling->taxonomy !== $current->taxonomy) {
             throw new InvalidTaxonomyEntry('An entry cannot move to another taxonomy.');
+        }
+        if ($sibling->scope !== $current->scope) {
+            throw new InvalidTaxonomyEntry('An entry cannot move to another site (scope).');
         }
         if ($sibling->id === $current->id) {
             throw new InvalidTaxonomyEntry('An entry cannot be put next to itself.');
@@ -226,12 +258,12 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
             throw new InvalidTaxonomyEntry('An entry cannot move into itself or below itself.');
         }
         if ($sibling->parentId !== $current->parentId) {
-            $this->assertNamesFree($current->taxonomy, $sibling->parentId, $current->names, $current->id);
+            $this->assertNamesFree($current->taxonomy, $sibling->parentId, $current->names, $current->id, $current->scope);
         }
 
         $this->dispatcher->dispatch(new BeforeMoveEntryRelativeToSiblingEvent($current, $sibling, $position));
 
-        $siblings = $sibling->parentId === null ? $this->entries->roots($sibling->taxonomy, true) : $this->entries->children($this->loadEntry($sibling->parentId), true);
+        $siblings = $sibling->parentId === null ? $this->rootsOf($sibling->taxonomy, $sibling->scope) : $this->entries->children($this->loadEntry($sibling->parentId), true);
         $ids = [];
         foreach ($siblings as $other) {
             if ($other->id === $current->id) {
@@ -249,7 +281,7 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
         if ($sibling->parentId !== $current->parentId) {
             $this->writer->move($current, $sibling->parentId);
         }
-        $this->writer->order($current->taxonomy, $sibling->parentId, $ids);
+        $this->writer->order($current->taxonomy, $sibling->parentId, $ids, false, $sibling->scope);
 
         $moved = $this->loadEntry($current->id);
         $this->dispatcher->dispatch(new AfterMoveEntryRelativeToSiblingEvent($current, $sibling, $position, $moved));
@@ -259,7 +291,7 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
 
     public function deleteEntry(TaxonomyEntry $entry): int
     {
-        $this->requireManage($entry->taxonomy);
+        $this->requireManage($entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE);
         $current = $this->loadEntry($entry->id);
         $this->dispatcher->dispatch(new BeforeDeleteEntryEvent($current));
 
@@ -344,9 +376,96 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
         return $clean;
     }
 
-    private function assertIdentifierFree(string $taxonomy, string $identifier, ?int $exceptId): void
+    /** Whether a read over every site has to leave out the sites the user may not read (a user with the policy, in a taxonomy that has sites). */
+    private function limitedBySite(string $taxonomy): bool
     {
-        $existing = $this->entries->findByIdentifier($taxonomy, $identifier);
+        return $this->permissions !== null
+            && $this->configuration->isScoped($taxonomy)
+            && $this->permissions->canUser('masilia_taxonomy', 'read', new TaxonomyTarget($taxonomy));
+    }
+
+    /**
+     * The entries of the sites the user may read, when a list is over every site (the shared admin) and the user holds the policy, perhaps
+     * for some sites only. Who does not hold it (the anonymous user of a front, a console) is not limited here: the callers check.
+     *
+     * @param list<TaxonomyEntry> $entries
+     *
+     * @return list<TaxonomyEntry>
+     */
+    private function onlyReadable(string $taxonomy, ?string $scope, array $entries): array
+    {
+        if ($scope !== null || !$this->limitedBySite($taxonomy)) {
+            return $entries;
+        }
+        $allowed = [];
+
+        return array_values(array_filter($entries, function (TaxonomyEntry $entry) use ($taxonomy, &$allowed): bool {
+            $key = $entry->scope ?? TaxonomyTarget::NO_SCOPE;
+
+            return $allowed[$key] ??= $this->permissions?->canUser('masilia_taxonomy', 'read', new TaxonomyTarget($taxonomy, $key)) ?? true;
+        }));
+    }
+
+    /** The scope a read is for: the one asked, else the one of the current siteaccess (a front); null (every scope the user may read) in a global taxonomy or in the admin. */
+    private function readScope(string $taxonomy, ?string $scope): ?string
+    {
+        if ($scope !== null || !$this->configuration->isScoped($taxonomy)) {
+            return $scope;
+        }
+
+        return $this->scopes?->currentScope($taxonomy);
+    }
+
+    /** The scope a new entry goes in: the one of its parent, else the one asked, else the one of the current siteaccess. */
+    private function writeScope(string $taxonomy, ?int $parentId, ?string $asked): ?string
+    {
+        if (!$this->configuration->isScoped($taxonomy)) {
+            if ($asked !== null) {
+                throw new InvalidTaxonomyEntry(sprintf('The taxonomy "%s" has no scopes.', $taxonomy));
+            }
+
+            return null;
+        }
+        if ($parentId !== null) {
+            $parentScope = $this->loadEntry($parentId)->scope;
+            if ($asked !== null && $asked !== $parentScope) {
+                throw new InvalidTaxonomyEntry('The parent entry is in another site (scope).');
+            }
+
+            return $parentScope;
+        }
+
+        $scope = $asked ?? $this->scopes?->currentScope($taxonomy) ?? $this->onlyManageableScope($taxonomy);
+        if ($scope === null || !\in_array($scope, $this->configuration->getScopes($taxonomy), true)) {
+            throw new InvalidTaxonomyEntry(sprintf('The taxonomy "%s" has entries per site: say for which one (scope: %s).', $taxonomy, implode(', ', $this->configuration->getScopes($taxonomy))));
+        }
+
+        return $scope;
+    }
+
+    /** In the admin no siteaccess says the site: when the user may manage the entries of one site only, that is the site. */
+    private function onlyManageableScope(string $taxonomy): ?string
+    {
+        if ($this->permissions === null) {
+            return null;
+        }
+        $manageable = array_values(array_filter(
+            $this->configuration->getScopes($taxonomy),
+            fn (string $scope): bool => $this->permissions->canUser('masilia_taxonomy', 'manage', new TaxonomyTarget($taxonomy, $scope)),
+        ));
+
+        return \count($manageable) === 1 ? $manageable[0] : null;
+    }
+
+    /** @return list<TaxonomyEntry> the entries at the top of a scope (of the taxonomy when it has no scopes), hidden ones included */
+    private function rootsOf(string $taxonomy, ?string $scope): array
+    {
+        return array_values(array_filter($this->entries->roots($taxonomy, true), static fn (TaxonomyEntry $entry): bool => $entry->scope === $scope));
+    }
+
+    private function assertIdentifierFree(string $taxonomy, string $identifier, ?string $scope, ?int $exceptId): void
+    {
+        $existing = $this->entries->findInScope($taxonomy, $identifier, $scope);
         if ($existing !== null && $existing->id !== $exceptId) {
             throw new InvalidTaxonomyEntry(sprintf('The identifier "%s" is already used in "%s".', $identifier, $taxonomy));
         }
@@ -357,9 +476,9 @@ final readonly class TaxonomyService implements TaxonomyServiceInterface
      *
      * @param array<string, string> $names
      */
-    private function assertNamesFree(string $taxonomy, ?int $parentId, array $names, ?int $exceptId): void
+    private function assertNamesFree(string $taxonomy, ?int $parentId, array $names, ?int $exceptId, ?string $scope = null): void
     {
-        $siblings = $parentId === null ? $this->entries->roots($taxonomy, true) : $this->entries->children($this->loadEntry($parentId), true);
+        $siblings = $parentId === null ? $this->rootsOf($taxonomy, $scope) : $this->entries->children($this->loadEntry($parentId), true);
         foreach ($siblings as $sibling) {
             if ($sibling->id === $exceptId) {
                 continue;

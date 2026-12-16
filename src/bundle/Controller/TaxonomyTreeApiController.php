@@ -8,12 +8,14 @@ use Ibexa\Contracts\AdminUi\Controller\Controller;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\Base\Exceptions\UnauthorizedException;
 use Ibexa\Core\MVC\Symfony\Security\Authorization\Attribute;
+use Masilia\Contracts\IbexaSites\SiteReader;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyNotFound;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\IbexaTaxonomies\Security\TaxonomyAccess;
+use Masilia\IbexaTaxonomies\Security\TaxonomyTarget;
 use Masilia\IbexaTaxonomies\Suggestion\EntrySuggester;
 use Masilia\IbexaTaxonomies\Suggestion\SuggestionUnavailable;
 use Masilia\IbexaTaxonomies\Tree\TreeApi;
@@ -41,6 +43,7 @@ final class TaxonomyTreeApiController extends Controller
         private readonly TaxonomyAccess $access,
         private readonly ConfigResolverInterface $configResolver,
         private readonly EntrySuggester $suggester,
+        private readonly ?SiteReader $sites = null,
     ) {
     }
 
@@ -50,7 +53,7 @@ final class TaxonomyTreeApiController extends Controller
     {
         $this->denyAccessUnlessGranted(new Attribute('masilia_taxonomy', 'read'));
         $list = [];
-        foreach ($this->configuration->getSiteTaxonomies() as $taxonomy) {
+        foreach ($this->configuration->getTaxonomies() as $taxonomy) {
             if ($this->access->canRead($taxonomy)) {
                 $list[] = ['name' => $taxonomy, 'label' => $this->configuration->getLabel($taxonomy), 'canManage' => $this->access->canManage($taxonomy)];
             }
@@ -62,9 +65,27 @@ final class TaxonomyTreeApiController extends Controller
     #[Route('/root/{taxonomy}', name: self::ROUTE_PREFIX.'root', requirements: ['taxonomy' => '[a-z0-9_\-]+'], methods: ['GET'])]
     public function root(Request $request, string $taxonomy): JsonResponse
     {
-        $this->allow('read', $taxonomy);
+        $scope = $this->scope($request, $taxonomy);
 
-        return $this->guard(fn (): array => $this->tree->root($taxonomy, $this->language($request), $this->access->canManage($taxonomy)) + ['canManage' => $this->access->canManage($taxonomy), 'deleteLimit' => $this->deleteLimit()]);
+        return $this->guard(fn (): array => $this->tree->root($taxonomy, $this->language($request), $this->access->canManage($taxonomy, $scope), $scope) + ['canManage' => $this->access->canManage($taxonomy, $scope), 'deleteLimit' => $this->deleteLimit(), 'sites' => $this->sitesOf($taxonomy)]);
+    }
+
+    /**
+     * The sites of a taxonomy that the user may read, to choose from in the tree: what a user sees comes from the policies, not from the
+     * admin siteaccess. Empty for a taxonomy without sites.
+     *
+     * @return list<array{scope: string, label: string}>
+     */
+    private function sitesOf(string $taxonomy): array
+    {
+        $sites = [];
+        foreach ($this->configuration->getScopes($taxonomy) as $scope) {
+            if ($this->access->canRead($taxonomy, $scope)) {
+                $sites[] = ['scope' => $scope, 'label' => $this->sites?->find($scope)->name ?? $scope];
+            }
+        }
+
+        return $sites;
     }
 
     #[Route('/children/{id}', name: self::ROUTE_PREFIX.'children', requirements: ['id' => '\d+'], methods: ['GET'])]
@@ -77,7 +98,7 @@ final class TaxonomyTreeApiController extends Controller
             return $this->tree->children(
                 $entry,
                 $this->language($request),
-                $this->access->canManage($entry->taxonomy),
+                $this->access->canManage($entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE),
                 $request->query->getInt('offset'),
                 \is_string($limit) && ctype_digit($limit) && (int) $limit > 0 ? (int) $limit : null,
             );
@@ -88,22 +109,22 @@ final class TaxonomyTreeApiController extends Controller
     #[Route('/subtree/{taxonomy}', name: self::ROUTE_PREFIX.'subtree', requirements: ['taxonomy' => '[a-z0-9_\-]+'], methods: ['GET'])]
     public function subtree(Request $request, string $taxonomy): JsonResponse
     {
-        $this->allow('read', $taxonomy);
+        $scope = $this->scope($request, $taxonomy);
 
-        return $this->guard(fn (): array => ['levels' => $this->tree->subtree($taxonomy, $this->ids($request->query->all('ids')), $this->language($request), $this->access->canManage($taxonomy))]);
+        return $this->guard(fn (): array => ['levels' => $this->tree->subtree($taxonomy, $this->readableIds($this->ids($request->query->all('ids')), $taxonomy, $scope), $this->language($request), $this->access->canManage($taxonomy, $scope), $scope)]);
     }
 
     #[Route('/search/{taxonomy}', name: self::ROUTE_PREFIX.'search', requirements: ['taxonomy' => '[a-z0-9_\-]+'], methods: ['GET'])]
     public function search(Request $request, string $taxonomy): JsonResponse
     {
-        $this->allow('read', $taxonomy);
+        $scope = $this->scope($request, $taxonomy);
 
-        return $this->guard(fn (): array => ['results' => $this->tree->search($taxonomy, $request->query->getString('query'), $this->language($request), $this->access->canManage($taxonomy))]);
+        return $this->guard(fn (): array => ['results' => $this->tree->search($taxonomy, $request->query->getString('query'), $this->language($request), $this->access->canManage($taxonomy, $scope), $scope)]);
     }
 
     /**
      * The entries nearest in meaning to a text (what the editor wrote in the content being edited). Body: {"text": "...", "exclude": [ids
-     * already chosen or turned down], "rootEntryId": the branch limit of the field, "limit": int}. Needs masilia_taxonomy/assign; answers
+     * already chosen or turned down], "rootEntryId": the branch limit of the field, "limit": int, "scope": the site}. Needs masilia_taxonomy/assign; answers
      * 503 when the suggestions are not set up (no embedding model, no vectors in the index).
      */
     #[Route('/{taxonomy}/suggest', name: self::ROUTE_PREFIX.'suggest', requirements: ['taxonomy' => '[a-z0-9_\-]+'], methods: ['POST'])]
@@ -126,6 +147,7 @@ final class TaxonomyTreeApiController extends Controller
                 $this->ids($body['exclude'] ?? null),
                 \is_int($body['rootEntryId'] ?? null) ? $body['rootEntryId'] : 0,
                 \is_int($body['limit'] ?? null) ? $body['limit'] : null,
+                $this->checkedScope(\is_string($body['scope'] ?? null) ? $body['scope'] : '', $taxonomy),
             );
         } catch (SuggestionUnavailable $e) {
             return new JsonResponse(['error' => ['code' => 'suggestions_unavailable', 'message' => $e->getMessage()]], Response::HTTP_SERVICE_UNAVAILABLE);
@@ -175,6 +197,46 @@ final class TaxonomyTreeApiController extends Controller
         return $this->guard(fn (): array => $this->tree->delete($this->ofTaxonomy($ids, $taxonomy), $this->deleteLimit()));
     }
 
+    /** The site asked for with `?scope=` (the shared admin shows every site it may read, or one), read-checked for this user; null when none is asked. */
+    private function scope(Request $request, string $taxonomy): ?string
+    {
+        $this->allow('read', $taxonomy);
+
+        return $this->checkedScope($request->query->getString('scope'), $taxonomy);
+    }
+
+    /**
+     * Leaves out the entries that are not of this taxonomy, or of a site that the user may not read (the levels of the tree open to each).
+     *
+     * @param list<int> $ids
+     *
+     * @return list<int>
+     */
+    private function readableIds(array $ids, string $taxonomy, ?string $scope = null): array
+    {
+        $readable = [];
+        foreach ($this->taxonomies->loadEntries($ids) as $entry) {
+            if ($entry->taxonomy === $taxonomy && ($scope === null || $entry->scope === $scope) && $this->access->canRead($taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE)) {
+                $readable[] = $entry->id;
+            }
+        }
+
+        return $readable;
+    }
+
+    /** @return string|null the site if one is given and is one of the taxonomy that the user may read */
+    private function checkedScope(string $scope, string $taxonomy): ?string
+    {
+        if ($scope === '') {
+            return null;
+        }
+        if (!\in_array($scope, $this->configuration->getScopes($taxonomy), true) || !$this->access->canRead($taxonomy, $scope)) {
+            throw $this->createAccessDeniedException();
+        }
+
+        return $scope;
+    }
+
     private function allow(string $function, string $taxonomy): void
     {
         $this->denyAccessUnlessGranted(new Attribute('masilia_taxonomy', $function));
@@ -187,7 +249,7 @@ final class TaxonomyTreeApiController extends Controller
     {
         $this->denyAccessUnlessGranted(new Attribute('masilia_taxonomy', $function));
         $entry = $this->taxonomies->loadEntry($id);
-        if (!($function === 'read' ? $this->access->canRead($entry->taxonomy) : $this->access->canManage($entry->taxonomy))) {
+        if (!($function === 'read' ? $this->access->canRead($entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE) : $this->access->canManage($entry->taxonomy, $entry->scope ?? TaxonomyTarget::NO_SCOPE))) {
             throw $this->createAccessDeniedException();
         }
 

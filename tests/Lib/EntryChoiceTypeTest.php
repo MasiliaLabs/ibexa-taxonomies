@@ -17,6 +17,9 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 /** What the field picker of the content form reads from the form view (see masilia_taxonomy.html.twig). */
 final class EntryChoiceTypeTest extends TestCase
 {
+    /** @var list<?string> the scope the picker asked the service for */
+    private array $asked = [];
+
     /** @param array<string, mixed> $options */
     private function view(array $options, bool $granted = true, bool $embeddings = false): \Symfony\Component\Form\FormView
     {
@@ -26,7 +29,11 @@ final class EntryChoiceTypeTest extends TestCase
         $config = $this->createStub(ConfigResolverInterface::class);
         $config->method('getParameter')->willReturnCallback(static fn (string $name): mixed => $name === 'masilia_taxonomy.search.index_embeddings' ? $embeddings : ['ibexa_string', 'ibexa_text']);
         $taxonomies = $this->createStub(TaxonomyServiceInterface::class);
-        $taxonomies->method('loadAllEntries')->willReturn([]);
+        $taxonomies->method('loadAllEntries')->willReturnCallback(function (string $taxonomy, int $offset = 0, ?int $limit = null, bool $hidden = false, ?string $scope = null): array {
+            $this->asked[] = $scope;
+
+            return [];
+        });
 
         $factory = Forms::createFormFactoryBuilder()
             ->addExtension(new PreloadedExtension([new EntryChoiceType($taxonomies, $authorization, $translator, $config)], []))
@@ -44,6 +51,17 @@ final class EntryChoiceTypeTest extends TestCase
         self::assertSame(3, $view->vars['max_entries']);
         self::assertSame('fre-FR', $view->vars['language_code']);
         self::assertTrue($view->vars['can_create']);
+    }
+
+    public function testThePickerOffersTheEntriesOfTheSiteOfTheContent(): void
+    {
+        $view = $this->view(['scope' => 'mattcch_group']);
+
+        self::assertSame(['mattcch_group'], $this->asked);
+        self::assertSame('mattcch_group', $view->vars['scope'], 'the script of the field asks the tree for that site');
+        $this->asked = [];
+        self::assertNull($this->view([])->vars['scope']);
+        self::assertSame([null], $this->asked, 'no site: the service uses the one of the siteaccess');
     }
 
     public function testWhoMayNotManageCannotAddAndWhoMayNotAssignCannotChange(): void

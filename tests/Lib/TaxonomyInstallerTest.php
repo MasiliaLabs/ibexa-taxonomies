@@ -18,13 +18,14 @@ use Ibexa\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Core\Repository\Values\ContentType\FieldDefinitionCollection;
 use InvalidArgumentException;
+use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Setup\TaxonomyInstaller;
 use PHPUnit\Framework\TestCase;
 
 final class TaxonomyInstallerTest extends TestCase
 {
     /** @param bool $missing whether the repository has none of what the installer looks for */
-    private function installer(bool $missing, ?ContentTypeService $types = null, ?ContentService $content = null, ?ContentType $existing = null): TaxonomyInstaller
+    private function installer(bool $missing, ?ContentTypeService $types = null, ?ContentService $content = null, ?ContentType $existing = null, ?TaxonomyConfiguration $configuration = null): TaxonomyInstaller
     {
         $notFound = static fn (): never => throw new NotFoundException('x', 'y');
         $types ??= $this->createStub(ContentTypeService::class);
@@ -47,7 +48,36 @@ final class TaxonomyInstallerTest extends TestCase
         $repository = $this->createStub(Repository::class);
         $repository->method('sudo')->willReturnCallback(static fn (callable $work): mixed => $work($repository));
 
-        return new TaxonomyInstaller(ConfigurationFactory::with(['tags' => 'Tags', 'topics' => 'Topics']), $types, $content, $this->createStub(LocationService::class), $sections, $roles, $this->createStub(UserService::class), $languages, $repository);
+        return new TaxonomyInstaller($configuration ?? ConfigurationFactory::with(['tags' => 'Tags', 'topics' => 'Topics']), $types, $content, $this->createStub(LocationService::class), $sections, $roles, $this->createStub(UserService::class), $languages, $repository);
+    }
+
+    public function testAScopedTaxonomyGetsAFolderPerSite(): void
+    {
+        $configuration = ConfigurationFactory::with(['topics' => ['label' => 'Topics', 'scopes' => ['site_a_group', 'site_b_group']]]);
+
+        $steps = $this->installer(true, null, null, null, $configuration)->install('topics', 'Topics', true);
+        self::assertSame('would create', $steps['folder "taxonomy_topics_site_a_group_folder"']);
+        self::assertSame('would create', $steps['folder "taxonomy_topics_site_b_group_folder"']);
+
+        $one = $this->installer(true, null, null, null, $configuration)->install('topics', 'Topics', true, null, ['site_b_group']);
+        self::assertArrayNotHasKey('folder "taxonomy_topics_site_a_group_folder"', $one);
+        self::assertArrayHasKey('folder "taxonomy_topics_site_b_group_folder"', $one);
+    }
+
+    public function testASiteThatIsNotOneOfTheTaxonomyIsRefused(): void
+    {
+        $configuration = ConfigurationFactory::with(['topics' => ['label' => 'Topics', 'scopes' => ['site_a_group']]]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('not a site of the taxonomy');
+        $this->installer(true, null, null, null, $configuration)->install('topics', 'Topics', true, null, ['regain_group']);
+    }
+
+    public function testATaxonomyWithoutSitesGetsNoSiteFolder(): void
+    {
+        $steps = $this->installer(true)->install('topics', 'Topics', true);
+
+        self::assertCount(5, $steps);
     }
 
     /** A content type, with the marker field of a taxonomy (none when it is null). */

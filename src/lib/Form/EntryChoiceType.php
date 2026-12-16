@@ -7,6 +7,7 @@ namespace Masilia\IbexaTaxonomies\Form;
 use Closure;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\MVC\Symfony\Security\Authorization\Attribute;
+use Masilia\Contracts\IbexaSites\SiteReader;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\IbexaTaxonomies\FieldType\Value;
@@ -34,6 +35,7 @@ final class EntryChoiceType extends AbstractType
         private readonly AuthorizationCheckerInterface $authorization,
         private readonly TranslatorInterface $translator,
         private readonly ConfigResolverInterface $configResolver,
+        private readonly ?SiteReader $sites = null,
     ) {
     }
 
@@ -55,6 +57,12 @@ final class EntryChoiceType extends AbstractType
         // The branch the field is limited to: the entry and what is below it (0 = the whole taxonomy).
         $resolver->setDefault('rootEntryId', 0);
         $resolver->setAllowedTypes('rootEntryId', 'int');
+        // The site (scope) whose entries are offered, of a taxonomy that has entries per site: the one of the content edited, else the one of the siteaccess (null).
+        $resolver->setDefault('scope', null);
+        $resolver->setAllowedTypes('scope', ['null', 'string']);
+        // The sites of a content that has a location in several: it may carry the entries of each (the first is `scope`).
+        $resolver->setDefault('scopes', []);
+        $resolver->setAllowedTypes('scopes', 'array');
         // The most entries the field takes (0: no limit): the picker of the edit form stops there.
         $resolver->setDefault('maxEntries', 0);
         $resolver->setAllowedTypes('maxEntries', 'int');
@@ -66,17 +74,50 @@ final class EntryChoiceType extends AbstractType
         $resolver->setAllowedTypes('excluded', 'array');
         // Who may not assign (masilia_taxonomy/assign) sees the entries of the content but cannot change them.
         $resolver->setDefault('disabled', fn (Options $options): bool => !$this->authorization->isGranted(new Attribute('masilia_taxonomy', 'assign')));
-        $resolver->setDefault('entries', fn (Options $options): array => $options['taxonomy'] === '' ? [] : array_values(array_filter($this->taxonomies->loadAllEntries($options['taxonomy'], 0, null, true), static fn (TaxonomyEntry $entry): bool => $entry->isWithin($options['rootEntryId']) && !\in_array($entry->id, $options['excluded'], true))));
+        $resolver->setDefault('entries', fn (Options $options): array => $options['taxonomy'] === '' ? [] : array_values(array_filter($this->entriesOf($options), static fn (TaxonomyEntry $entry): bool => $entry->isWithin($options['rootEntryId']) && !\in_array($entry->id, $options['excluded'], true))));
         $resolver->setDefault('choices', static fn (Options $options): array => array_map(static fn (TaxonomyEntry $entry): int => $entry->id, $options['entries']));
         $resolver->setDefault('choice_label', function (Options $options): Closure {
             $labels = [];
             $hidden = $this->translator->trans('edit_form.hidden', [], 'masilia_ibexa_taxonomies');
+            // The entries of several sites in one list: each says its site.
+            $several = \count($this->scopesOf($options)) > 1;
             foreach ($options['entries'] as $entry) {
-                $labels[$entry->id] = str_repeat('— ', $entry->level > 1 ? $entry->level - 1 : 0).$entry->getName($options['languageCode']).($entry->hidden ? ' ('.$hidden.')' : '');
+                $labels[$entry->id] = str_repeat('— ', $entry->level > 1 ? $entry->level - 1 : 0).$entry->getName($options['languageCode'])
+                    .($entry->hidden ? ' ('.$hidden.')' : '').($several && $entry->scope !== null ? ' ['.$this->siteLabel($entry->scope).']' : '');
             }
 
             return static fn (int $id): string => $labels[$id] ?? (string) $id;
         });
+    }
+
+    /**
+     * @param Options|array<string, mixed> $options
+     *
+     * @return list<?string> the sites whose entries are offered: those of the content, else the one asked, else (null) the service's choice
+     */
+    private function scopesOf(Options|array $options): array
+    {
+        return $options['scopes'] !== [] ? array_values($options['scopes']) : [$options['scope']];
+    }
+
+    /**
+     * @param Options|array<string, mixed> $options
+     *
+     * @return list<TaxonomyEntry>
+     */
+    private function entriesOf(Options|array $options): array
+    {
+        $entries = [];
+        foreach ($this->scopesOf($options) as $scope) {
+            array_push($entries, ...$this->taxonomies->loadAllEntries($options['taxonomy'], 0, null, true, $scope));
+        }
+
+        return $entries;
+    }
+
+    private function siteLabel(string $scope): string
+    {
+        return $this->sites?->find($scope)->name ?? $scope;
     }
 
     public function buildView(FormView $view, FormInterface $form, array $options): void
@@ -85,6 +126,10 @@ final class EntryChoiceType extends AbstractType
         // whether this user may (masilia_taxonomy/manage).
         $view->vars['taxonomy'] = $options['taxonomy'];
         $view->vars['root_entry_id'] = $options['rootEntryId'];
+        $view->vars['scope'] = $options['scope'];
+        // More than one site: the picker of the field has a switch between them.
+        $scopes = array_values(array_filter($this->scopesOf($options), \is_string(...)));
+        $view->vars['sites'] = \count($scopes) > 1 ? array_map(fn (string $scope): array => ['scope' => $scope, 'label' => $this->siteLabel($scope)], $scopes) : [];
         $view->vars['max_entries'] = $options['maxEntries'];
         $view->vars['language_code'] = $options['languageCode'];
         // The "Suggest" button: the entries are indexed with vectors (masilia_taxonomy.search.index_embeddings), and the user may assign.

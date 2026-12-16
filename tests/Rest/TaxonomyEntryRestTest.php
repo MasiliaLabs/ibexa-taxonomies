@@ -318,12 +318,13 @@ final class TaxonomyEntryRestTest extends TestCase
     {
         $struct = (new TaxonomyEntryCreateParser())->parse([
             'identifier' => 'wind', 'mainLanguageCode' => 'eng-GB', 'names' => ['eng-GB' => 'Wind', 'fre-FR' => 'Vent'],
-            'descriptions' => ['eng-GB' => 'd'], 'parentId' => '7', 'imageContentId' => 12,
+            'descriptions' => ['eng-GB' => 'd'], 'parentId' => '7', 'imageContentId' => 12, 'scope' => 'mattcch_group',
         ], $this->createStub(ParsingDispatcher::class));
 
         self::assertSame(['eng-GB' => 'Wind', 'fre-FR' => 'Vent'], $struct->names);
         self::assertSame(7, $struct->parentId);
         self::assertSame(12, $struct->imageContentId);
+        self::assertSame('mattcch_group', $struct->scope);
         self::assertSame('', $struct->taxonomy, 'the taxonomy comes from the URL');
     }
 

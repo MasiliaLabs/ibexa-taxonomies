@@ -3,6 +3,18 @@ import type { NodeDto } from './types';
 /** The id of the invisible root of the tree (the top level of the taxonomy). */
 export const ROOT = 'root';
 
+/**
+ * The site the tree opens on: the one of the page when the user may read it, else the first one the user may read, else none ('': the
+ * taxonomy has no sites).
+ */
+export function defaultScope(sites: readonly { scope: string }[], pageScope: string | null | undefined): string {
+    if (pageScope !== null && pageScope !== undefined && sites.some((site) => site.scope === pageScope)) {
+        return pageScope;
+    }
+
+    return sites[0]?.scope ?? '';
+}
+
 /** What the server is asked to do with entries that were dropped: under a parent, or next to a sibling. */
 export interface MoveRequest {
     ids: number[];

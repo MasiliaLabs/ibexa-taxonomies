@@ -29,6 +29,7 @@ use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\IbexaTaxonomies\FieldType\EntryMarkerFields;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
 use Masilia\IbexaTaxonomies\Persistence\EntryParentGateway;
+use Masilia\IbexaTaxonomies\Scope\ScopeFolders;
 use Masilia\IbexaTaxonomies\Search\EntryReindexer;
 use Masilia\IbexaTaxonomies\Tree\EntryReader;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -58,6 +59,7 @@ final class ContentEventsSubscriber implements EventSubscriberInterface
         private readonly Repository $repository,
         private readonly EntryReindexer $reindexer,
         private readonly EntryParentGateway $parents,
+        private readonly ScopeFolders $scopeFolders,
     ) {
     }
 
@@ -97,6 +99,10 @@ final class ContentEventsSubscriber implements EventSubscriberInterface
             if (!str_starts_with($parent->pathString, $folder->pathString)) {
                 throw new BadStateException('locationCreateStructs', sprintf('An entry of the taxonomy "%s" can only be made below its folder.', $taxonomy));
             }
+            // A taxonomy with entries per site keeps them in the folder of a site: not directly in its own.
+            if ($parent->id === $folder->id && $this->configuration->isScoped($taxonomy)) {
+                throw new BadStateException('locationCreateStructs', sprintf('The taxonomy "%s" has entries per site: an entry is made below the folder of a site.', $taxonomy));
+            }
         }
     }
 
@@ -114,9 +120,10 @@ final class ContentEventsSubscriber implements EventSubscriberInterface
         if ($identifier === '' || preg_match('/^[a-z0-9][a-z0-9_\-]*$/i', $identifier) !== 1 || \strlen($identifier) > 190) {
             throw new InvalidArgumentException('content', sprintf('"%s" is not a valid identifier: letters, digits, "_" and "-", 190 characters at most.', $identifier));
         }
-        $existing = $this->entries->findByIdentifier($taxonomy, $identifier);
+        $scope = $this->scopeFolders->scopeOfContent($taxonomy, $info, $event->getVersionInfo());
+        $existing = $this->entries->findInScope($taxonomy, $identifier, $scope);
         if ($existing !== null && $existing->id !== $info->id) {
-            throw new InvalidArgumentException('content', sprintf('The identifier "%s" is already used in "%s".', $identifier, $taxonomy));
+            throw new InvalidArgumentException('content', sprintf('The identifier "%s" is already used in "%s"%s.', $identifier, $taxonomy, $scope === null ? '' : ' for this site'));
         }
     }
 
@@ -156,7 +163,7 @@ final class ContentEventsSubscriber implements EventSubscriberInterface
     private function parentEntryOf(string $taxonomy, Location $parent): ?int
     {
         $folder = $this->locationService->loadLocationByRemoteId($this->configuration->getParentLocationRemoteId($taxonomy));
-        if ($parent->id === $folder->id || !str_starts_with($parent->pathString, $folder->pathString)) {
+        if ($parent->id === $folder->id || $this->scopeFolders->isScopeFolder($taxonomy, $parent) || !str_starts_with($parent->pathString, $folder->pathString)) {
             return null;
         }
 
@@ -223,6 +230,9 @@ final class ContentEventsSubscriber implements EventSubscriberInterface
         $target = $event->getNewParentLocation()->pathString;
         if ($target !== $folder->pathString && !str_starts_with($target, $folder->pathString)) {
             throw new BadStateException('newParentLocation', sprintf('An entry of the taxonomy "%s" can only move inside this taxonomy.', $taxonomy));
+        }
+        if ($this->scopeFolders->scopeOfPath($taxonomy, $event->getLocation()->pathString) !== $this->scopeFolders->scopeOfPath($taxonomy, $target)) {
+            throw new BadStateException('newParentLocation', sprintf('An entry of the taxonomy "%s" cannot move to another site.', $taxonomy));
         }
     }
 

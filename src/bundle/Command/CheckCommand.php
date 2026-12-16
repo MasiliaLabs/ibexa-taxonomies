@@ -15,6 +15,7 @@ use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\IbexaTaxonomies\FieldType\EntryMarkerFields;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
 use Masilia\IbexaTaxonomies\Persistence\EntryParentGateway;
+use Masilia\IbexaTaxonomies\Scope\ScopeFolders;
 use Masilia\IbexaTaxonomies\Search\EntryReindexer;
 use Masilia\IbexaTaxonomies\Tree\EntryTypeResolver;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -44,6 +45,7 @@ final class CheckCommand extends Command
         private readonly AssignmentGateway $assignments,
         private readonly EntryParentGateway $parents,
         private readonly EntryReindexer $reindexer,
+        private readonly ScopeFolders $scopeFolders,
         private readonly ContentService $contentService,
         private readonly ContentTypeService $contentTypeService,
         private readonly LocationService $locationService,
@@ -139,13 +141,20 @@ final class CheckCommand extends Command
         return $this->repository->sudo(function () use ($taxonomy, &$entryContents, $storedParents, &$wrongParents): array {
             $folder = $this->locationService->loadLocationByRemoteId($this->configuration->getParentLocationRemoteId($taxonomy));
             $type = $this->contentTypeService->loadContentTypeByIdentifier($this->configuration->getContentType($taxonomy));
+            $scoped = $this->configuration->isScoped($taxonomy);
+            $scopeFolderIds = array_values($this->scopeFolders->locationIds($taxonomy));
             $problems = [];
-            /** @var array<string, int> $seen identifier => content id */
+            /** @var array<string, int> $seen scope and identifier => content id (an identifier is free in its scope) */
             $seen = [];
             /** @var array<int, int> $contentOfLocation the content of each location seen, to find the parent entry of the next ones */
             $contentOfLocation = [];
 
-            $this->walk($folder, function (Location $location) use ($taxonomy, $folder, $type, $storedParents, &$problems, &$seen, &$entryContents, &$wrongParents, &$contentOfLocation): bool {
+            $this->walk($folder, function (Location $location) use ($taxonomy, $folder, $type, $scoped, $scopeFolderIds, $storedParents, &$problems, &$seen, &$entryContents, &$wrongParents, &$contentOfLocation): bool {
+                // The folder of a site (a scope) is not an entry: what is below it is.
+                if ($scoped && \in_array($location->id, $scopeFolderIds, true)) {
+                    return true;
+                }
+
                 $info = $location->getContentInfo();
                 if ($info->contentTypeId !== $type->id) {
                     $problems[] = sprintf('%s: content %d "%s" is not of the type "%s"', $taxonomy, $info->id, $info->name, $type->identifier);
@@ -155,20 +164,28 @@ final class CheckCommand extends Command
                 $entryContents[$info->id] = true;
                 $contentOfLocation[$location->id] = $info->id;
 
-                // The copy of the parent in the marker is the one of the tree (an entry with no marker value yet is reported by its identifier).
-                $expected = $location->parentLocationId === $folder->id ? null : ($contentOfLocation[$location->parentLocationId] ?? null);
+                $scope = $this->scopeFolders->scopeOfPath($taxonomy, $location->pathString);
+                if ($scoped && $scope === null) {
+                    $problems[] = sprintf('%s: entry %d "%s" is in no site folder (the taxonomy has entries per site: masilia:taxonomies:split-by-scope)', $taxonomy, $info->id, $info->name);
+                }
+
+                // The copy of the parent in the marker is the one of the tree: none below the folder of the taxonomy or of a site (an entry with
+                // no marker value yet is reported by its identifier).
+                $topLevel = $location->parentLocationId === $folder->id || \in_array($location->parentLocationId, $scopeFolderIds, true);
+                $expected = $topLevel ? null : ($contentOfLocation[$location->parentLocationId] ?? null);
                 if (\array_key_exists($info->id, $storedParents) && $storedParents[$info->id] !== $expected) {
                     $wrongParents[$info->id] = $expected;
                     $problems[] = sprintf('%s: entry %d "%s" holds the parent %s in its marker, the tree says %s', $taxonomy, $info->id, $info->name, $storedParents[$info->id] ?? 'none', $expected ?? 'none');
                 }
 
                 $identifier = trim(EntryMarkerFields::valueOf($this->contentService->loadContent($info->id))->identifier);
+                $key = ($scope ?? '').'|'.$identifier;
                 if ($identifier === '') {
                     $problems[] = sprintf('%s: entry %d "%s" has no identifier', $taxonomy, $info->id, $info->name);
-                } elseif (isset($seen[$identifier])) {
-                    $problems[] = sprintf('%s: entries %d and %d share the identifier "%s"', $taxonomy, $seen[$identifier], $info->id, $identifier);
+                } elseif (isset($seen[$key])) {
+                    $problems[] = sprintf('%s: entries %d and %d share the identifier "%s"%s', $taxonomy, $seen[$key], $info->id, $identifier, $scope === null ? '' : ' in the site "'.$scope.'"');
                 } else {
-                    $seen[$identifier] = $info->id;
+                    $seen[$key] = $info->id;
                 }
 
                 $locations = [...$this->locationService->loadLocations($info)];

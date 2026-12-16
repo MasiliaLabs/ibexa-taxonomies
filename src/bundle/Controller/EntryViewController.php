@@ -12,6 +12,7 @@ use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\Pagination\Pagerfanta\ContentSearchAdapter;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound;
+use Masilia\Contracts\IbexaTaxonomies\ScopeResolverInterface;
 use Masilia\Contracts\IbexaTaxonomies\Search\Criterion\TaxonomySubtree;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
@@ -26,7 +27,8 @@ use Throwable;
 /**
  * The page of an entry on the sites (route masilia.ibexa_taxonomies.landing.<taxonomy>, see LandingRouteLoader): the entry, its path and
  * its children, and the contents that have it or one below it, newest first, paginated. Drawn by @ibexadesign/taxonomy/entry.html.twig:
- * a design overrides that template. A taxonomy the siteaccess does not use is a 404.
+ * a design overrides that template. A taxonomy the siteaccess does not use is a 404: for a taxonomy with entries per site, one whose scopes
+ * do not include the site of the siteaccess; for the others, one that `siteaccess_taxonomies` leaves out.
  *
  * @internal
  */
@@ -39,6 +41,7 @@ final class EntryViewController extends AbstractController
         private readonly SearchService $searchService,
         private readonly ContentService $contentService,
         private readonly ConfigResolverInterface $configResolver,
+        private readonly ScopeResolverInterface $scopes,
         #[Autowire(param: 'masilia_ibexa_taxonomies.landing')]
         private readonly array $landing,
     ) {
@@ -46,7 +49,10 @@ final class EntryViewController extends AbstractController
 
     public function __invoke(Request $request, string $taxonomy, string $identifier): Response
     {
-        if (!isset($this->landing[$taxonomy]) || !\in_array($taxonomy, $this->configuration->getSiteTaxonomies(), true)) {
+        $usedHere = $this->configuration->isScoped($taxonomy)
+            ? $this->scopes->currentScope($taxonomy) !== null
+            : \in_array($taxonomy, $this->configuration->getSiteTaxonomies(), true);
+        if (!isset($this->landing[$taxonomy]) || !$usedHere) {
             throw new NotFoundHttpException(sprintf('The taxonomy "%s" has no page on this site.', $taxonomy));
         }
         try {

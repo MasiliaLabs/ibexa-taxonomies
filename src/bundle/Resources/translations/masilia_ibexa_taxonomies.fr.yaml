@@ -47,6 +47,7 @@ tree:
     search.clear: 'Effacer la recherche'
     search.none: 'Aucune entrée ne correspond.'
     language: 'Langue des noms'
+    site: 'Site'
     drag: 'Déplacer « %name% »'
     open: 'Ouvrir « %name% »'
     select: 'Sélectionner « %name% »'
@@ -107,3 +108,5 @@ entry_marker:
     identifier: 'Identifiant'
     parent: 'Parent'
     no_parent: "(premier niveau ; déplacer l'entrée dans l'arbre)"
+menu:
+    taxonomies: Taxonomies

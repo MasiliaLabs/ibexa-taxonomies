@@ -4,17 +4,20 @@ import { AdminProviders, Alert, DropdownField, Muted, Spinner } from '@masilia-a
 
 import { createApi } from './api';
 import { TaxonomyTree } from './TaxonomyTree';
-import { ancestorsOf, clampWidth, parentsOf, ROOT, WIDTH_COOKIE, widthFromCookie } from './treeModel';
+import { ancestorsOf, clampWidth, defaultScope, parentsOf, ROOT, WIDTH_COOKIE, widthFromCookie } from './treeModel';
 import type { Seed } from './useEntries';
 import { t } from './messages';
-import type { TreeConfig } from './types';
+import type { SiteOption, TreeConfig } from './types';
 
 /**
  * The taxonomy tree of a page: loads the top level and the way to the entry the page shows, in the language chosen, then draws the tree.
- * The language switch refetches everything (the names are in the language); the width of the tree is dragged and kept in a cookie.
+ * The language switch refetches everything (the names are in the language); so does the site switch, shown when the user may read the
+ * entries of several sites; the width of the tree is dragged and kept in a cookie.
  */
 export function TreeApp({ config }: { config: TreeConfig }): React.ReactElement {
-    const api = useMemo(() => createApi((input, init) => window.fetch(input, init), t('tree.failed'), config.api), [config.api]);
+    const [scope, setScope] = useState(config.scope ?? '');
+    const [sites, setSites] = useState<SiteOption[]>([]);
+    const api = useMemo(() => createApi((input, init) => window.fetch(input, init), t('tree.failed'), config.api, scope), [config.api, scope]);
     const [language, setLanguage] = useState(config.language);
     const [seed, setSeed] = useState<Seed | null>(null);
     const [expanded, setExpanded] = useState<string[]>([]);
@@ -26,13 +29,25 @@ export function TreeApp({ config }: { config: TreeConfig }): React.ReactElement 
         setSeed(null);
         void (async () => {
             const root = await api.root(config.taxonomy, language);
-            const way = config.current > 0 ? await api.subtree(config.taxonomy, [config.current], language) : null;
             if (cancelled) {
                 return;
             }
             if (!root.ok) {
                 setFailed(true);
 
+                return;
+            }
+            setSites(root.data.sites);
+            const first = scope === '' ? defaultScope(root.data.sites, config.scope) : scope;
+            if (first !== scope) {
+                // A taxonomy with sites is shown one site at a time: the page's, or the first the user may read.
+                setScope(first);
+
+                return;
+            }
+            // The entry of the page is opened only in the site it is in.
+            const way = config.current > 0 && (config.scope ?? '') === scope ? await api.subtree(config.taxonomy, [config.current], language) : null;
+            if (cancelled) {
                 return;
             }
             const levels = way !== null && way.ok ? way.data.levels : {};
@@ -44,7 +59,7 @@ export function TreeApp({ config }: { config: TreeConfig }): React.ReactElement 
         return () => {
             cancelled = true;
         };
-    }, [api, config.taxonomy, config.current, language]);
+    }, [api, scope, config.taxonomy, config.current, config.scope, language]);
 
     const resize = (event: React.PointerEvent<HTMLDivElement>): void => {
         const frame = event.currentTarget.parentElement;
@@ -70,7 +85,7 @@ export function TreeApp({ config }: { config: TreeConfig }): React.ReactElement 
     } else if (seed === null) {
         body = <p role="status"><Muted><Spinner label={t('tree.loading')} /> {t('tree.loading')}</Muted></p>;
     } else {
-        body = <TaxonomyTree key={language} api={api} config={config} seed={seed} language={language} expanded={expanded} />;
+        body = <TaxonomyTree key={`${language}:${scope}`} api={api} config={config} seed={seed} language={language} expanded={expanded} />;
     }
 
     return (
@@ -81,6 +96,11 @@ export function TreeApp({ config }: { config: TreeConfig }): React.ReactElement 
                     {config.languages.length > 1 ? (
                         <div className="masilia-taxonomy-frame__language">
                             <DropdownField label={t('tree.language')} hideLabel value={language} options={config.languages.map((item) => ({ value: item.code, label: item.name }))} onChange={setLanguage} />
+                        </div>
+                    ) : null}
+                    {sites.length > 1 ? (
+                        <div className="masilia-taxonomy-frame__language">
+                            <DropdownField label={t('tree.site')} hideLabel value={scope} options={sites.map((item) => ({ value: item.scope, label: item.label }))} onChange={setScope} />
                         </div>
                     ) : null}
                 </div>

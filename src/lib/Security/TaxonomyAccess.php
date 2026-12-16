@@ -7,8 +7,8 @@ namespace Masilia\IbexaTaxonomies\Security;
 use Ibexa\Contracts\Core\Repository\PermissionResolver;
 
 /**
- * Who may see and change which taxonomy: the masilia_taxonomy policies, with their Taxonomy limitation (a role may be limited to some
- * taxonomies). Without a permission resolver (tests, console) everything is allowed.
+ * Who may see and change which taxonomy, and which site of it: the masilia_taxonomy policies, with their Taxonomy limitation (a role may be
+ * limited to some taxonomies, or to some sites of one). Without a permission resolver (tests, console) everything is allowed.
  *
  * @internal
  */
@@ -18,18 +18,20 @@ final readonly class TaxonomyAccess
     {
     }
 
-    public function canRead(string $taxonomy): bool
+    /** @param ?string $scope the site (null: the taxonomy as a whole, passed by a role limited to some of its sites) */
+    public function canRead(string $taxonomy, ?string $scope = null): bool
     {
-        return $this->can('read', $taxonomy);
+        return $this->can('read', $taxonomy, $scope);
     }
 
-    public function canManage(string $taxonomy): bool
+    /** @param ?string $scope the site (null: the taxonomy as a whole, passed by a role limited to some of its sites) */
+    public function canManage(string $taxonomy, ?string $scope = null): bool
     {
-        return $this->can('manage', $taxonomy);
+        return $this->can('manage', $taxonomy, $scope);
     }
 
-    private function can(string $function, string $taxonomy): bool
+    private function can(string $function, string $taxonomy, ?string $scope): bool
     {
-        return $this->permissions === null || $this->permissions->canUser('masilia_taxonomy', $function, new TaxonomyTarget($taxonomy));
+        return $this->permissions === null || $this->permissions->canUser('masilia_taxonomy', $function, new TaxonomyTarget($taxonomy, $scope));
     }
 }

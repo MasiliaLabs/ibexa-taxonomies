@@ -23,7 +23,7 @@ final class TaxonomyLimitationTypeTest extends TestCase
 
     protected function setUp(): void
     {
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => 'Tags', 'categories' => 'Categories']]]);
+        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']], 'categories' => 'Categories']]]);
         $this->type = new TaxonomyLimitationType(new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies']))));
     }
 
@@ -47,5 +47,36 @@ final class TaxonomyLimitationTypeTest extends TestCase
     {
         self::assertSame([], $this->type->validate(new TaxonomyLimitation(['limitationValues' => ['tags', 'categories']])));
         self::assertCount(1, $this->type->validate(new TaxonomyLimitation(['limitationValues' => ['tags', 'nope']])));
+    }
+
+    public function testAValueWithASiteCoversOnlyTheEntriesOfThatSite(): void
+    {
+        $limitation = $this->type->buildValue(['tags:site_a_group']);
+        $user = $this->createStub(UserReference::class);
+        $entry = static fn (?string $scope): TaxonomyEntryCreateStruct => new TaxonomyEntryCreateStruct('tags', 'x', ['eng-GB' => 'X'], 'eng-GB', null, null, [], null, $scope);
+
+        self::assertSame(Type::ACCESS_GRANTED, $this->type->evaluate($limitation, $user, $entry('site_a_group')));
+        self::assertSame(Type::ACCESS_DENIED, $this->type->evaluate($limitation, $user, $entry('site_b_group')));
+        self::assertSame(Type::ACCESS_DENIED, $this->type->evaluate($limitation, $user, $entry(null)), 'an entry of no site is not the site\'s');
+        self::assertSame(Type::ACCESS_GRANTED, $this->type->evaluate($limitation, $user, new TaxonomyTarget('tags', 'site_a_group')));
+        self::assertSame(Type::ACCESS_DENIED, $this->type->evaluate($limitation, $user, new TaxonomyTarget('tags', 'site_b_group')));
+        self::assertSame(Type::ACCESS_GRANTED, $this->type->evaluate($limitation, $user, new TaxonomyTarget('tags')), 'the taxonomy as a whole is seen by a role of one of its sites');
+        self::assertSame(Type::ACCESS_DENIED, $this->type->evaluate($limitation, $user, new TaxonomyTarget('categories')));
+    }
+
+    public function testAValueWithoutASiteCoversEverySite(): void
+    {
+        $limitation = $this->type->buildValue(['tags']);
+
+        self::assertSame(Type::ACCESS_GRANTED, $this->type->evaluate($limitation, $this->createStub(UserReference::class), new TaxonomyTarget('tags', 'site_b_group')));
+    }
+
+    public function testASiteMustBeOneOfTheTaxonomy(): void
+    {
+        self::assertSame([], $this->type->validate(new TaxonomyLimitation(['limitationValues' => ['tags:site_a_group', 'tags']])));
+        self::assertCount(1, $this->type->validate(new TaxonomyLimitation(['limitationValues' => ['tags:regain_group']])));
+        self::assertCount(1, $this->type->validate(new TaxonomyLimitation(['limitationValues' => ['categories:site_a_group']])));
+        self::assertArrayHasKey('tags:site_b_group', $this->type->valueSchema());
+        self::assertArrayNotHasKey('categories:site_b_group', $this->type->valueSchema());
     }
 }

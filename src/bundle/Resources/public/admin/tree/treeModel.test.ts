@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ancestorsOf, clampWidth, dropsIntoItself, fill, moveRequestFor, parentsOf, ROOT, searchTerm, widthFromCookie } from './treeModel.ts';
+import { ancestorsOf, clampWidth, defaultScope, dropsIntoItself, fill, moveRequestFor, parentsOf, ROOT, searchTerm, widthFromCookie } from './treeModel.ts';
 import type { NodeDto } from './types.ts';
 
 const children = (map: Record<string, string[]>) => (id: string): string[] => map[id] ?? [];
@@ -61,4 +61,12 @@ test('the width of the tree is read from the cookie and kept between the limits'
     assert.equal(widthFromCookie('masilia_taxonomy_tree_width=9999'), 640);
     assert.equal(widthFromCookie('other=1'), null);
     assert.equal(clampWidth(10), 220);
+});
+
+test('the tree opens on the site of the page when the user may read it, else on the first site they may read', () => {
+    const sites = [{ scope: 'site_a' }, { scope: 'site_b' }];
+    assert.equal(defaultScope(sites, 'site_b'), 'site_b');
+    assert.equal(defaultScope(sites, 'site_c'), 'site_a', 'a site the user may not read is not chosen');
+    assert.equal(defaultScope(sites, null), 'site_a');
+    assert.equal(defaultScope([], 'site_b'), '', 'a taxonomy without sites has none');
 });

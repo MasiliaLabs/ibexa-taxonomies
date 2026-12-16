@@ -29,11 +29,18 @@ final class ContentTypeGuardSubscriberTest extends TestCase
 
     protected function setUp(): void
     {
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => 'Tags']]]);
-        $entryTypes = new FakeEntryTypes(['tags' => ['taxonomy_entry_tags']]);
         $this->types = $this->createStub(ContentTypeService::class);
         $this->types->method('isContentTypeUsed')->willReturnCallback(fn (): bool => $this->used);
-        $this->guard = new ContentTypeGuardSubscriber(new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), $entryTypes), $entryTypes, $this->types);
+        $this->guard = $this->guardOf(['tags' => 'Tags']);
+    }
+
+    /** @param array<string, string> $taxonomies */
+    private function guardOf(array $taxonomies): ContentTypeGuardSubscriber
+    {
+        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => $taxonomies]]);
+        $entryTypes = new FakeEntryTypes(['tags' => ['taxonomy_entry_tags']]);
+
+        return new ContentTypeGuardSubscriber(new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), $entryTypes), $entryTypes, $this->types);
     }
 
     private function draft(string $identifier): \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentTypeDraft
@@ -114,6 +121,27 @@ final class ContentTypeGuardSubscriberTest extends TestCase
         $this->used = true;
         $this->expectException(InvalidArgumentException::class);
         $this->guard->onUpdate(new BeforeUpdateFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->marker('tags'), $change));
+    }
+
+    public function testTheTaxonomyOfTheMarkerMayChangeWhenTheTaxonomyWasRenamedInTheConfiguration(): void
+    {
+        $this->used = true;
+        $rename = new FieldDefinitionUpdateStruct(['fieldSettings' => ['taxonomy' => 'topics']]);
+
+        // "tags" is gone from the configuration and "topics" is there: a rename, the entries stay entries.
+        $this->guardOf(['topics' => 'Topics'])->onUpdate(new BeforeUpdateFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->marker('tags'), $rename));
+        $this->addToAssertionCount(1);
+
+        // Both are configured: it would put the entries of one taxonomy into another.
+        $this->expectException(InvalidArgumentException::class);
+        $this->guardOf(['tags' => 'Tags', 'topics' => 'Topics'])->onUpdate(new BeforeUpdateFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->marker('tags'), $rename));
+    }
+
+    public function testTheTaxonomyOfTheMarkerCannotChangeToOneThatIsNotConfigured(): void
+    {
+        $this->used = true;
+        $this->expectException(InvalidArgumentException::class);
+        $this->guardOf(['topics' => 'Topics'])->onUpdate(new BeforeUpdateFieldDefinitionEvent($this->draft('taxonomy_entry_tags'), $this->marker('tags'), new FieldDefinitionUpdateStruct(['fieldSettings' => ['taxonomy' => 'nowhere']])));
     }
 
     public function testARequiredMarkerStaysRequiredAndCannotBeTranslatable(): void

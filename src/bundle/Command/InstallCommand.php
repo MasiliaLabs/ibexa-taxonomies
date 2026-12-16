@@ -22,7 +22,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  *
  * @internal
  */
-#[AsCommand(name: 'masilia:taxonomies:install', description: 'Creates the content type, the folder, the section and the read role of a taxonomy (what is missing only)')]
+#[AsCommand(name: 'masilia:taxonomies:install', description: 'Creates the content type, the folder (and the folder of each site), the section and the read role of a taxonomy (what is missing only)')]
 final class InstallCommand extends Command
 {
     public function __construct(
@@ -38,6 +38,7 @@ final class InstallCommand extends Command
             ->addArgument('taxonomy', InputArgument::REQUIRED, 'The name of the taxonomy: lower case letters, digits and underscores (tags, categories, topics...)')
             ->addOption('label', null, InputOption::VALUE_REQUIRED, 'The label shown in the admin (default: the name, capitalised)')
             ->addOption('content-type', null, InputOption::VALUE_REQUIRED, 'The identifier of the entry content type to create, or to give the marker field to (default: taxonomy_entry_<name>)')
+            ->addOption('scope', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'Only the folder of this site of a taxonomy that has entries per site (repeatable; default: every scope of the configuration)')
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Only say what would be created');
     }
 
@@ -59,7 +60,7 @@ final class InstallCommand extends Command
         }
 
         try {
-            $steps = $this->installer->install($taxonomy, $label, $dryRun, \is_string($contentType) && $contentType !== '' ? $contentType : null);
+            $steps = $this->installer->install($taxonomy, $label, $dryRun, \is_string($contentType) && $contentType !== '' ? $contentType : null, array_values(array_filter((array) $input->getOption('scope'), is_string(...))));
         } catch (InvalidArgumentException $e) {
             $io->error($e->getMessage());
 
