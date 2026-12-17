@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Masilia\Bundle\IbexaTaxonomies\EventListener;
 
 use Masilia\Bundle\IbexaTaxonomies\Controller\TaxonomiesApiController;
+use Masilia\Bundle\IbexaTaxonomies\Controller\TaxonomyTreeApiController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -15,8 +16,8 @@ use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 
 /**
- * The writes of the taxonomy API are made by the scripts of the admin page, with the CSRF token of the admin (the one of the REST API of
- * Ibexa) in the X-CSRF-Token header. A write without a valid token is refused before the controller runs.
+ * The writes of the taxonomy API (its two controllers: the entries and the tree) are made by the scripts of the admin page, with the
+ * CSRF token of the admin (the one of the REST API of Ibexa) in the X-CSRF-Token header. A write without a valid token is refused before the controller runs.
  *
  * @internal
  */
@@ -41,7 +42,7 @@ final readonly class CsrfTokenSubscriber implements EventSubscriberInterface
         $request = $event->getRequest();
         $controller = $event->getController();
         $instance = is_array($controller) ? $controller[0] : $controller;
-        if (!$instance instanceof TaxonomiesApiController || in_array($request->getMethod(), ['GET', 'HEAD', 'OPTIONS'], true)) {
+        if (!($instance instanceof TaxonomiesApiController || $instance instanceof TaxonomyTreeApiController) || in_array($request->getMethod(), ['GET', 'HEAD', 'OPTIONS'], true)) {
             return;
         }
         $value = (string) $request->headers->get(self::HEADER, '');

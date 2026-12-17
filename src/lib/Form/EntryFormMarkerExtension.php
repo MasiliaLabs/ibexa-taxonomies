@@ -39,7 +39,10 @@ final class EntryFormMarkerExtension extends AbstractTypeExtension
             $data instanceof ContentUpdateData => $data->getContentDraft()->getContentType(),
             default => null,
         };
-        $taxonomy = $type === null ? null : $this->configuration->getTaxonomyOfContentType($type->identifier);
+        if ($type === null) {
+            return;
+        }
+        $taxonomy = $this->configuration->getTaxonomyOfContentType($type->identifier);
         if ($taxonomy === null) {
             return;
         }

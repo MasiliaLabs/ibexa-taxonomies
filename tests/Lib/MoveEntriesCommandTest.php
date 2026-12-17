@@ -161,4 +161,14 @@ final class MoveEntriesCommandTest extends TestCase
 
         self::assertSame(Command::INVALID, $this->execute("- { from: topics:summit, to: formats }\n", ['--user' => 'nobody']));
     }
+
+    public function testTheLinesDoneBeforeAnErrorAreStillShown(): void
+    {
+        $status = $this->execute("- { from: topics:summit, to: formats, scope: site_a_group }\n- { from: topics:policy, to: nowhere }\n");
+
+        self::assertSame(Command::INVALID, $status);
+        self::assertStringContainsString('Unknown taxonomy', $this->tester->getDisplay());
+        self::assertStringContainsString('summit', $this->tester->getDisplay(), 'the first line was done: its row is printed');
+        self::assertNotNull($this->tree->findInScope('formats', 'summit', 'site_a_group'));
+    }
 }

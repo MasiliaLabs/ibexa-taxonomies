@@ -27,6 +27,7 @@ Taxonomies (tags, categories) for Ibexa OSS 5. **An entry is a content item**: o
 
 - PHP 8.3 or later
 - Ibexa OSS 5.0 (Symfony 7.4)
+- MySQL or MariaDB (the migration that creates `masilia_taxonomy_assignments` stops on PostgreSQL)
 - Node.js 24 and Yarn, to build the admin assets with the Ibexa Encore setup of your project, with `@headless-tree/core` and `@headless-tree/react` (`^1.8`) in its `package.json` (the taxonomy tree and the field widget are built on them)
 
 Installed with it by Composer: [`masilia/ibexa-admin-kit`](https://github.com/MasiliaLabs/ibexa-admin-kit) (the React components of the admin).

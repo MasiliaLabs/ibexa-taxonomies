@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Masilia\Bundle\IbexaTaxonomies\Command;
 
+use ArrayObject;
 use Ibexa\Contracts\Core\Repository\ContentService;
 use Ibexa\Contracts\Core\Repository\ContentTypeService;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
@@ -81,25 +82,26 @@ final class MoveEntriesCommand extends Command
             return Command::INVALID;
         }
 
-        $rows = [];
+        /** @var ArrayObject<int, array{string, string, string, int, int}> $rows the lines done so far, also when a later one fails */
+        $rows = new ArrayObject();
         try {
-            $this->repository->sudo(function () use ($map, $dryRun, &$rows): void {
+            $this->repository->sudo(function () use ($map, $dryRun, $rows): void {
                 foreach ($map as $line) {
                     foreach ($this->line((array) $line, $dryRun) as $row) {
-                        $rows[] = $row;
+                        $rows->append($row);
                     }
                 }
             });
         } catch (InvalidArgumentException $e) {
             $io->error($e->getMessage());
-            if ($rows !== []) {
-                $io->table(['Entry', 'Site', 'To', 'Assignments', 'Dropped'], $rows);
+            if (\count($rows) > 0) {
+                $io->table(['Entry', 'Site', 'To', 'Assignments', 'Dropped'], $rows->getArrayCopy());
             }
 
             return Command::INVALID;
         }
 
-        $io->table(['Entry', 'Site', 'To', 'Assignments', 'Dropped'], $rows);
+        $io->table(['Entry', 'Site', 'To', 'Assignments', 'Dropped'], $rows->getArrayCopy());
         $io->success($dryRun ? 'Dry run: nothing was changed.' : 'Done. Check with masilia:taxonomies:check and reindex (ibexa:reindex).');
 
         return Command::SUCCESS;
