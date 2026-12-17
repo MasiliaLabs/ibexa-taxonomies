@@ -394,32 +394,35 @@
     }
 }
 
+// The chips are the design system's (`Chip`); these rules only place them and give them life.
 .masilia-taxonomy-chip {
     display: inline-flex;
-    align-items: center;
-    gap: calculateRem(4px);
-    padding: calculateRem(2px) calculateRem(8px);
-    border: calculateRem(1px) solid ibexa.$ibexa-color-light;
-    border-radius: calculateRem(12px);
-    background: ibexa.$ibexa-color-white;
-    font-size: ibexa.$ibexa-text-font-size-medium;
 
-    &__remove {
-        padding: 0 calculateRem(2px);
-        border: 0;
-        background: none;
-        color: ibexa.$ibexa-color-dark-300;
-        cursor: pointer;
-        line-height: 1;
+    // A chip that has just arrived (a new entry, an accepted suggestion) pops in.
+    &--new {
+        animation: masilia-taxonomy-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
 
-        &:hover {
-            color: ibexa.$ibexa-color-danger;
-        }
+    // The entry being created: its name, with a small spinner in place of the delete button.
+    &--pending .ids-chip__content {
+        display: inline-flex;
+        align-items: center;
+        gap: calculateRem(8px);
+        opacity: 0.8;
+    }
+
+    .masilia-kit-spinner {
+        width: calculateRem(14px);
+        height: calculateRem(14px);
+        padding: calculateRem(2px);
     }
 }
 
+// A suggestion is not chosen yet: dashed, and the whole "+ name" is the button that adds it.
 .masilia-taxonomy-chip--suggested {
-    border-style: dashed;
+    .ids-chip {
+        border-style: dashed;
+    }
 
     .masilia-taxonomy-chip__add {
         padding: 0;
@@ -434,4 +437,37 @@
             opacity: 0.5;
         }
     }
+}
+
+// The buttons that create an entry or look for suggestions: the spinner sits before their text.
+.masilia-taxonomy-field__add .masilia-kit-spinner,
+.masilia-taxonomy-field__actions .masilia-kit-spinner {
+    width: calculateRem(14px);
+    height: calculateRem(14px);
+    padding: calculateRem(2px);
+    margin-right: calculateRem(8px);
+}
+
+@keyframes masilia-taxonomy-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .masilia-taxonomy-chip--new {
+        animation: none;
+    }
+}
+
+// The picker is a modal, not the side panel: the tree needs more room than the kit's small centred dialog.
+.masilia-kit-dialog--center:has(.masilia-taxonomy-picker) {
+    width: min(calculateRem(640px), 92vw);
+    height: min(calculateRem(576px), 85vh);
 }

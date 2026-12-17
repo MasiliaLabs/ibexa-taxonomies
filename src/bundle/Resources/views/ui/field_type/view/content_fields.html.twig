@@ -1,11 +1,12 @@
 {% macro entries_list(field, attr) %}
     {% set entries = masilia_taxonomy_entries(field.value) %}
     {% if entries is not empty %}
-        <ul class="ibexa-field-preview ibexa-field-preview--masilia_taxonomy">
+        {# Tags, as in the content form (the design system's chip, without its delete button: this is a view). #}
+        <div class="ibexa-field-preview ibexa-field-preview--masilia_taxonomy masilia-taxonomy-tags">
             {% for entry in entries %}
-                <li>{{ entry.getName(field.languageCode) }}</li>
+                <div class="ids-chip"><div class="ids-chip__content">{{ entry.getName(field.languageCode) }}</div></div>
             {% endfor %}
-        </ul>
+        </div>
     {% endif %}
 {% endmacro %}
 

@@ -91,7 +91,6 @@ field:
     select: 'Select entries'
     change: 'Change'
     none: 'No entry chosen.'
-    remove: 'Remove “%name%”'
     dialog: 'Choose entries'
     dialog_one: 'Choose an entry'
     hint: 'Up to %max% entries.'
@@ -100,17 +99,23 @@ field:
     add_name: 'Name of the new entry'
     add_create: 'Create and choose'
     add_failed: 'The entry could not be created.'
+    creating: 'Creating “%name%”…'
     suggest: 'Suggest'
     suggest_again: 'Other suggestions'
     suggest_title: 'Suggested entries'
     suggest_add: 'Add “%name%”'
     suggest_add_all: 'Add all'
-    suggest_reject: 'Not this one'
     suggest_none: 'No suggestion: write more text in the fields of the content first.'
     suggest_failed: 'The suggestions are not available.'
+    suggesting: 'Looking for suggestions…'
 entry_marker:
     identifier: 'Identifier'
     parent: 'Parent'
     no_parent: "(top level; move the entry in the tree)"
 menu:
     taxonomies: Taxonomies
+# The name of the delete button of a chip: the design system's Chip asks the translator for ibexa.chip.delete-btn.label.
+ibexa:
+    chip:
+        delete-btn:
+            label: 'Remove'

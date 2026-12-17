@@ -17,6 +17,13 @@ module.exports = (ibexaConfig, ibexaConfigManager) => {
         newItems: [path.resolve(__dirname, '../public/admin/tree/tree.scss')],
     });
 
+    // The entries of a taxonomy field in the view of a content: tags (the design system's chip, without the form's script).
+    ibexaConfigManager.add({
+        ibexaConfig,
+        entryName: 'ibexa-admin-ui-location-view-css',
+        newItems: [path.resolve(__dirname, '../public/admin/view/taxonomy-view.scss')],
+    });
+
     // The Content tab of an entry: assign and unassign contents (location view).
     ibexaConfigManager.add({
         ibexaConfig,

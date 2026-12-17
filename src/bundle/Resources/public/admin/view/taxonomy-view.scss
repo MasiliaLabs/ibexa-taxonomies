@@ -1,0 +1,9 @@
+// The entries of a taxonomy field in the view of a content, as tags: the same chip as the content form (the design system's own rules,
+// the partial the kit uses), read only.
+@use '@ids-assets/scss/chips';
+
+.masilia-taxonomy-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}

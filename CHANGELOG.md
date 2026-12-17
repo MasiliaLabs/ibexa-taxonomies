@@ -4,6 +4,12 @@ All notable changes to `masilia/ibexa-taxonomies` are documented here. The forma
 
 ## [Unreleased]
 
+### Changed
+- The entries of a taxonomy field are **tags**: the design system's chips in the content form (with their delete button) and, read only, in the view of a content (the Classification block no longer shows a bulleted list).
+- The actions of the field (*Suggest*, *Other suggestions*, *Add an entry*, *Add all*) are buttons, not plain text.
+- The picker of the field and the *Move* dialog of the tree open in a **modal** instead of a side panel.
+- Creating an entry from the field shows a spinner: a pending tag with the name, then the new tag pops in; *Suggest* shows a spinner too.
+
 ## [0.1.0] - 2026-12-17
 
 First release: taxonomies (tags, categories, topics…) for Ibexa OSS 5.0, with entries that are content items in the native content tree.

@@ -291,7 +291,7 @@ function MoveDialog({ api, config, language, nodes, onCancel, onMove }: MoveDial
     return (
         <Dialog
             title={nodes.length === 1 ? t('move.title_one', { name: nodes[0].name }) : t('move.title', { count: nodes.length })}
-            variant="panel"
+            variant="center"
             onClose={onCancel}
             footer={(
                 <>
@@ -300,6 +300,7 @@ function MoveDialog({ api, config, language, nodes, onCancel, onMove }: MoveDial
                 </>
             )}
         >
+            <div className="masilia-taxonomy-picker">
             <p><Muted>{t('move.hint')}</Muted></p>
             <PickerTree
                 api={api}
@@ -313,6 +314,7 @@ function MoveDialog({ api, config, language, nodes, onCancel, onMove }: MoveDial
                 topLabel={t('move.top')}
                 onChoose={(node) => setTarget(node)}
             />
+            </div>
         </Dialog>
     );
 }

@@ -1,8 +1,8 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { AdminProviders, Dialog, DropdownField, InlineInput, Muted } from '@masilia-admin-kit';
+import { AdminProviders, Dialog, DropdownField, InlineInput, Muted, Spinner } from '@masilia-admin-kit';
 import { notify } from '@masilia-admin-kit/lib';
-import { Button } from '@masilia-admin-kit/ids';
+import { Button, Chip } from '@masilia-admin-kit/ids';
 
 import { createApi } from '../tree/api';
 import { t } from '../tree/messages';
@@ -61,6 +61,9 @@ export function writeSelect(select: HTMLSelectElement, entries: readonly Chosen[
     select.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
+/** How long the chip of an entry that just arrived keeps its pop-in mark (ms). */
+const FRESH_MS = 1200;
+
 /** The language a new entry is named in: the one of the form, else the first of the admin's languages. */
 function languageOf(config: FieldConfig): string {
     const admin = (window as unknown as { Ibexa?: { adminUiConfig?: { languages?: { priority?: string[] } } } }).Ibexa;
@@ -83,16 +86,46 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
     const [adding, setAdding] = useState(false);
     const [name, setName] = useState('');
     const [busy, setBusy] = useState(false);
+    // The name of the entry being created (shown as a chip with a spinner) and the ids that just arrived (their chip pops in).
+    const [pending, setPending] = useState<string | null>(null);
+    const [fresh, setFresh] = useState<ReadonlySet<number>>(new Set());
     const addBox = useRef<HTMLDivElement>(null);
     const [suggestions, setSuggestions] = useState<NodeDto[] | null>(null);
     const [suggesting, setSuggesting] = useState(false);
     const turnedDown = useRef<Set<number>>(new Set());
     const max = config.multiple ? config.maxEntries : 1;
 
+    // The choice as it is now, whatever render a pending answer comes back to (the render's `chosen` is the one of when the request left).
+    const chosenRef = useRef(chosen);
+    chosenRef.current = chosen;
+
     const apply = useCallback((entries: Chosen[]): void => {
+        chosenRef.current = entries;
         setChosen(entries);
         writeSelect(select, entries);
     }, [select]);
+
+    /** Marks entries as just added: their chip pops in, and the mark is gone after a moment. */
+    const freshTimers = useRef(new Map<number, number>());
+    const markFresh = useCallback((ids: readonly number[]): void => {
+        setFresh((current) => new Set([...current, ...ids]));
+        for (const id of ids) {
+            // Marked again: the mark lasts from now, not from the first time.
+            window.clearTimeout(freshTimers.current.get(id));
+            freshTimers.current.set(id, window.setTimeout(() => {
+                freshTimers.current.delete(id);
+                setFresh((current) => new Set([...current].filter((other) => other !== id)));
+            }, FRESH_MS));
+        }
+    }, []);
+    useEffect(() => {
+        const timers = freshTimers.current;
+
+        return () => {
+            timers.forEach((timer) => window.clearTimeout(timer));
+            timers.clear();
+        };
+    }, []);
 
     const toggle = (node: NodeDto): void => {
         setPicking((current) => {
@@ -113,6 +146,7 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
         }
         const language = languageOf(config);
         setBusy(true);
+        setPending(text);
         const result = await api.create(config.createUrl, {
             identifier: slugify(text),
             names: { [language]: text },
@@ -120,13 +154,19 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
             parentId: config.rootEntryId > 0 ? config.rootEntryId : null,
         });
         setBusy(false);
+        setPending(null);
         if (!result.ok) {
             notify('error', result.message === '' ? t('field.add_failed') : result.message);
 
             return;
         }
         const entry = { id: result.data.id, name: text };
-        apply(max === 1 ? [entry] : max > 0 && chosen.length >= max ? chosen : [...chosen, entry]);
+        // The choice as it is when the answer comes, not when the request left.
+        const now = chosenRef.current;
+        apply(max === 1 ? [entry] : max > 0 && now.length >= max ? now : [...now, entry]);
+        if (max === 1 || max <= 0 || now.length < max) {
+            markFresh([entry.id]);
+        }
         setName('');
         setAdding(false);
     };
@@ -171,6 +211,7 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
             }
         }
         apply(next);
+        markFresh(next.filter((entry) => !chosen.some((before) => before.id === entry.id)).map((entry) => entry.id));
         const taken = new Set(next.map((entry) => entry.id));
         setSuggestions((current) => (current ?? []).filter((node) => !taken.has(node.id)));
     };
@@ -185,24 +226,27 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
 
     return (
         <AdminProviders t={t} className="masilia-taxonomy-react">
-            <div className="masilia-taxonomy-field__chips">
-                {chosen.length === 0 ? <Muted>{t('field.none')}</Muted> : chosen.map((entry) => (
-                    <span key={entry.id} className="masilia-taxonomy-chip">
-                        {entry.name}
-                        {config.disabled ? null : (
-                            <button type="button" className="masilia-taxonomy-chip__remove" aria-label={t('field.remove', { name: entry.name })} onClick={() => apply(chosen.filter((other) => other.id !== entry.id))}>×</button>
-                        )}
+            <div className="masilia-taxonomy-field__chips" aria-live="polite">
+                {chosen.length === 0 && pending === null ? <Muted>{t('field.none')}</Muted> : null}
+                {chosen.map((entry) => (
+                    <span key={entry.id} className={`masilia-taxonomy-chip${fresh.has(entry.id) ? ' masilia-taxonomy-chip--new' : ''}`}>
+                        <Chip isDeletable={!config.disabled} disabled={busy} onDelete={() => apply(chosen.filter((other) => other.id !== entry.id))}>{entry.name}</Chip>
                     </span>
                 ))}
+                {pending !== null ? (
+                    <span className="masilia-taxonomy-chip masilia-taxonomy-chip--new masilia-taxonomy-chip--pending">
+                        <Chip isDeletable={false} disabled><Spinner label={t('field.creating', { name: pending })} />{pending}</Chip>
+                    </span>
+                ) : null}
             </div>
             {config.disabled ? null : (
                 <div className="masilia-taxonomy-field__actions">
-                    <Button type="secondary" size="small" onClick={() => setPicking(chosen)}>{chosen.length === 0 ? t('field.select') : t('field.change')}</Button>
+                    <Button type="secondary" size="small" disabled={busy} onClick={() => setPicking(chosen)}>{chosen.length === 0 ? t('field.select') : t('field.change')}</Button>
                     {config.suggest !== null ? (
-                        <Button type="tertiary" size="small" disabled={suggesting} onClick={() => void suggest()}>{suggestions === null ? t('field.suggest') : t('field.suggest_again')}</Button>
+                        <Button type="secondary" size="small" icon={suggestions === null ? 'ai' : 'arrows-reload'} disabled={suggesting || busy} onClick={() => void suggest()}>{suggesting ? <Spinner label={t('field.suggesting')} /> : null}{suggestions === null ? t('field.suggest') : t('field.suggest_again')}</Button>
                     ) : null}
                     {config.createUrl !== null && !adding ? (
-                        <Button type="tertiary" size="small" onClick={() => { setAdding(true); window.setTimeout(() => addBox.current?.querySelector('input')?.focus(), 0); }}>{t('field.add')}</Button>
+                        <Button type="secondary" size="small" icon="add" onClick={() => { setAdding(true); window.setTimeout(() => addBox.current?.querySelector('input')?.focus(), 0); }}>{t('field.add')}</Button>
                     ) : null}
                 </div>
             )}
@@ -212,13 +256,14 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
                     <div className="masilia-taxonomy-field__chips">
                         {suggestions.map((node) => (
                             <span key={node.id} className="masilia-taxonomy-chip masilia-taxonomy-chip--suggested">
-                                <button type="button" className="masilia-taxonomy-chip__add" disabled={!room(chosen) && max !== 1} aria-label={t('field.suggest_add', { name: node.name })} title={node.path !== undefined && node.path.length > 0 ? node.path.join(' › ') : undefined} onClick={() => accept([node])}>+ {node.name}</button>
-                                <button type="button" className="masilia-taxonomy-chip__remove" aria-label={t('field.suggest_reject')} title={t('field.suggest_reject')} onClick={() => reject(node)}>×</button>
+                                <Chip disabled={busy} onDelete={() => reject(node)}>
+                                    <button type="button" className="masilia-taxonomy-chip__add" disabled={busy || (!room(chosen) && max !== 1)} aria-label={t('field.suggest_add', { name: node.name })} title={node.path !== undefined && node.path.length > 0 ? node.path.join(' › ') : undefined} onClick={() => accept([node])}>+ {node.name}</button>
+                                </Chip>
                             </span>
                         ))}
                     </div>
                     {suggestions.length > 1 && max !== 1 ? (
-                        <Button type="tertiary" size="small" onClick={() => accept(suggestions)}>{t('field.suggest_add_all')}</Button>
+                        <Button type="secondary" size="small" icon="add" disabled={busy} onClick={() => accept(suggestions)}>{t('field.suggest_add_all')}</Button>
                     ) : null}
                 </div>
             ) : null}
@@ -234,9 +279,9 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
                         }
                     }}
                 >
-                    <InlineInput value={name} onChange={setName} ariaLabel={t('field.add_name')} placeholder={t('field.add_name')} />
-                    <Button type="primary" size="small" disabled={busy || name.trim() === ''} onClick={() => void create()}>{t('field.add_create')}</Button>
-                    <Button type="tertiary" size="small" onClick={() => { setAdding(false); setName(''); }}>{t('action.cancel')}</Button>
+                    <InlineInput value={name} onChange={setName} ariaLabel={t('field.add_name')} placeholder={t('field.add_name')} disabled={busy} />
+                    <Button type="primary" size="small" disabled={busy || name.trim() === ''} onClick={() => void create()}>{busy ? <Spinner label={t('field.creating', { name })} /> : null}{t('field.add_create')}</Button>
+                    <Button type="tertiary" size="small" disabled={busy} onClick={() => { setAdding(false); setName(''); }}>{t('action.cancel')}</Button>
                 </div>
             ) : null}
 
@@ -244,7 +289,7 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
                 <Portal>
                     <Dialog
                         title={title}
-                        variant="panel"
+                        variant="center"
                         onClose={() => setPicking(null)}
                         footer={(
                             <>
@@ -253,6 +298,7 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
                             </>
                         )}
                     >
+                        <div className="masilia-taxonomy-picker">
                         {max > 1 ? <p><Muted>{t('field.hint', { max })}</Muted></p> : null}
                         {sites.length > 1 ? (
                             <DropdownField label={t('tree.site')} value={scope} options={sites.map((item) => ({ value: item.scope, label: item.label }))} onChange={setScope} />
@@ -268,6 +314,7 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
                             isDisabled={(node) => !picking.some((entry) => entry.id === node.id) && (node.hidden || (full && max !== 1))}
                             onChoose={(node) => (node === null ? undefined : toggle(node))}
                         />
+                        </div>
                     </Dialog>
                 </Portal>
             ) : null}
