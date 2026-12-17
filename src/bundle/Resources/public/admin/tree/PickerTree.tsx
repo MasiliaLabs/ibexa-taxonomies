@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useTree } from '@headless-tree/react';
 
-import { IconSvg, Muted, RowCheckbox, RowRadio, SearchInput, Spinner } from '@masilia-admin-kit';
+import { Muted, RowCheckbox, RowRadio, SearchInput, Spinner } from '@masilia-admin-kit';
 import { Tag } from '@masilia-admin-kit/ids';
 
 import type { Api } from './api';
-import { ASYNC_FEATURES, RowControls, scrollToItem, TreeRowShell, TreeShell } from './TreeShell';
-import { ROOT, searchTerm } from './treeModel';
+import { ASYNC_FEATURES, RowControls, RowIcon, scrollToItem, TreeRowShell, TreeShell, TREE_INDENT } from './TreeShell';
+import { ROOT, searchTerm, typeIconName } from './treeModel';
 import { isNode, useEntries } from './useEntries';
 import type { Item, Seed } from './useEntries';
 import { t } from './messages';
@@ -22,6 +22,8 @@ export interface PickerTreeProps {
     chosen: readonly number[];
     /** An entry that cannot be chosen (greyed; it can still be opened to reach what is below it) */
     isDisabled?: (node: NodeDto) => boolean;
+    /** The content type of the entries, for their icon (absent: the icon of a file) */
+    entryType?: string;
     /** The tree starts at this entry (the branch a field is limited to); 0: the whole taxonomy */
     rootEntryId?: number;
     /** A row above the tree that stands for the top level (to move an entry there): its label */
@@ -95,7 +97,7 @@ export function PickerTree(props: PickerTreeProps): React.ReactElement {
     return <PickerTreeBody {...props} seed={seed} />;
 }
 
-function PickerTreeBody({ api, taxonomy, language, mode, chosen, isDisabled, topLabel, topChosen = false, onChoose, seed }: PickerTreeProps & { seed: Seed }): React.ReactElement {
+function PickerTreeBody({ api, taxonomy, language, mode, chosen, isDisabled, topLabel, topChosen = false, entryType, onChoose, seed }: PickerTreeProps & { seed: Seed }): React.ReactElement {
     const entries = useEntries(api, taxonomy, language, seed);
     const [text, setText] = useState('');
     const [results, setResults] = useState<NodeDto[] | null>(null);
@@ -130,7 +132,7 @@ function PickerTreeBody({ api, taxonomy, language, mode, chosen, isDisabled, top
             return isNode(data) ? data.name : '';
         },
         isItemFolder: () => true,
-        indent: 24,
+        indent: TREE_INDENT,
         scrollToItem,
         dataLoader: { getItem: entries.getItem, getChildren: entries.getChildren },
         // The row shell reads the drag and selection state: the features are there, and nothing is dragged or dropped on this tree.
@@ -140,6 +142,7 @@ function PickerTreeBody({ api, taxonomy, language, mode, chosen, isDisabled, top
         features: ASYNC_FEATURES,
     });
 
+    const entryIcon = typeIconName(entryType ?? '', 'file');
     const isChosen = (node: NodeDto): boolean => chosen.includes(node.id);
     const choose = (node: NodeDto): void => {
         if (isDisabled?.(node) !== true) {
@@ -160,8 +163,9 @@ function PickerTreeBody({ api, taxonomy, language, mode, chosen, isDisabled, top
                 results.length === 0 ? <p><Muted>{t('tree.search.none')}</Muted></p> : (
                     <ul className="masilia-picker__results">
                         {results.map((node) => (
-                            <li key={node.id} className="masilia-taxonomy-row">
+                            <li key={node.id} className="masilia-taxonomy-row masilia-taxonomy-row--flat">
                                 {control(node)}
+                                <RowIcon name={entryIcon} />
                                 <span className="masilia-taxonomy-item__name">{node.name}</span>
                                 {(node.path ?? []).length > 0 ? <Muted>{(node.path ?? []).join(' › ')}</Muted> : null}
                                 {node.hidden ? <Tag type="warning" size="small">{t('tree.hidden')}</Tag> : null}
@@ -172,7 +176,7 @@ function PickerTreeBody({ api, taxonomy, language, mode, chosen, isDisabled, top
             ) : (
                 <>
                     {topLabel !== undefined ? (
-                        <div className="masilia-taxonomy-row">
+                        <div className="masilia-taxonomy-row masilia-taxonomy-row--flat">
                             <RowRadio className="masilia-picker__control" checked={topChosen} label={topLabel} onChange={() => onChoose(null)} />
                             <span className="masilia-taxonomy-item__name">{topLabel}</span>
                         </div>
@@ -187,11 +191,10 @@ function PickerTreeBody({ api, taxonomy, language, mode, chosen, isDisabled, top
                             return (
                                 <TreeRowShell key={item.getId()} item={item} muted={isDisabled?.(node) === true || node.hidden} toggleOnClick={false}>
                                     {node.childCount > 0 ? (
-                                        <button type="button" className="masilia-taxonomy-item__toggle" aria-label={item.isExpanded() ? t('ibexa.expander.label.collapse') : t('ibexa.expander.label.expand')} onClick={() => (item.isExpanded() ? item.collapse() : item.expand())}>
-                                            <IconSvg name={item.isExpanded() ? 'arrow-down' : 'arrow-right'} size="tiny" />
-                                        </button>
+                                        <button type="button" className="masilia-taxonomy-item__toggle" aria-expanded={item.isExpanded()} aria-label={item.isExpanded() ? t('ibexa.expander.label.collapse') : t('ibexa.expander.label.expand')} onClick={() => (item.isExpanded() ? item.collapse() : item.expand())} />
                                     ) : <span className="masilia-taxonomy-item__spacer" />}
                                     <RowControls>{control(node)}</RowControls>
+                                    <RowIcon name={entryIcon} />
                                     <span className="masilia-taxonomy-item__name">{node.name}</span>
                                     {item.isLoading() ? <Spinner label={t('tree.loading')} /> : null}
                                     {node.hidden ? <Tag type="warning" size="small">{t('tree.hidden')}</Tag> : null}

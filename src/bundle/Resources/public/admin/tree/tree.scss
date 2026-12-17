@@ -29,28 +29,20 @@
     max-width: 100%;
     padding: calculateRem(8px) calculateRem(8px) calculateRem(16px);
 
-    &__head {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        gap: calculateRem(8px);
-        margin-bottom: calculateRem(8px);
-    }
-
-    &__title {
-        margin: 0;
-        font-size: ibexa.$ibexa-text-font-size-large;
-    }
-
-    // The language switch is the kit's dropdown: it takes a row of its own under the title, so the name of a language is not cut.
+    // The switches of language and site are the kit's dropdowns: each takes a row of its own under the search, so a name is not cut.
     &__language {
-        flex: 1 0 100%;
         min-width: 0;
 
         .masilia-kit-field {
             margin: 0;
         }
+    }
+
+    // Folded: only the button of the head stays, as in the native tree.
+    &--collapsed {
+        width: auto;
+        min-width: 0;
+        padding: calculateRem(8px);
     }
 
     // The edge that is dragged to change the width, kept in a cookie.
@@ -67,19 +59,62 @@
     }
 }
 
+// The head of the panel, as the one of the native content tree (admin-ui, content-tree/_header.scss): fold button, title, menu of the tree.
+.masilia-taxonomy-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: calculateRem(8px);
+    padding-bottom: calculateRem(8px);
+    border-bottom: calculateRem(1px) solid ibexa.$ibexa-color-light-500;
+
+    &__toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        width: calculateRem(48px);
+        height: calculateRem(48px);
+        padding: 0;
+        background: ibexa.$ibexa-color-white;
+
+        .ibexa-icon:nth-child(2) {
+            margin-inline-start: calculateRem(4px);
+        }
+    }
+
+    &__name {
+        flex: 1 1 auto;
+        min-width: 0;
+        margin: 0;
+        overflow: hidden;
+        text-align: center;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: ibexa.$ibexa-text-font-size-large;
+        font-weight: bold;
+        line-height: calculateRem(33px);
+
+        .ibexa-icon {
+            margin-inline-end: calculateRem(8px);
+            vertical-align: middle;
+        }
+    }
+
+    &__options {
+        display: flex;
+        flex: none;
+        justify-content: flex-end;
+        width: calculateRem(48px);
+    }
+}
+
 .masilia-taxonomy-tree {
     &__tools {
         display: flex;
         flex-direction: column;
         gap: calculateRem(4px);
         margin-bottom: calculateRem(8px);
-    }
-
-    &__buttons {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: calculateRem(4px);
     }
 
     &__bulk {
@@ -97,17 +132,6 @@
         margin: 0;
         padding: 0;
         list-style: none;
-    }
-
-    // The checkboxes show on hover, and all the time once something is checked.
-    .masilia-taxonomy-item__check {
-        opacity: 0;
-    }
-
-    .masilia-taxonomy-row:hover .masilia-taxonomy-item__check,
-    .masilia-taxonomy-item__check:checked,
-    &--selecting .masilia-taxonomy-item__check {
-        opacity: 1;
     }
 
     .masilia-taxonomy-item__add {
@@ -149,23 +173,79 @@
         background: ibexa.$ibexa-color-primary;
         pointer-events: none;
     }
+
+    // The tree of the page has the row of the site above it: its entries are one level in, and the dotted line of that root runs on their left.
+    &--under-root {
+        margin-inline-start: calculateRem(16px);
+
+        &::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            bottom: calculateRem(16px);
+            inset-inline-start: calculateRem(-8px);
+            width: calculateRem(1px);
+            background: repeating-linear-gradient(ibexa.$ibexa-color-dark-300, ibexa.$ibexa-color-dark-300 calculateRem(2px), transparent calculateRem(2px), transparent calculateRem(4px));
+            pointer-events: none;
+        }
+    }
 }
 
+// A row, as a row of the native content tree (content-tree/_list-item.scss): 21px of text, a border and a shadow on hover, the page's entry on
+// a grey ground. The tree is flat (the library gives the rows in order), so the dotted lines are drawn from the level of the row: one
+// vertical line for each ancestor, and a tick before the row.
 .masilia-taxonomy-row {
+    --level: 0;
+
+    position: relative;
     display: flex;
     align-items: center;
-    gap: calculateRem(4px);
-    min-height: calculateRem(36px);
-    border-radius: calculateRem(4px);
+    gap: calculateRem(2px);
+    min-height: calculateRem(31px);
+    margin: calculateRem(2px);
+    padding-block: 0;
+    padding-inline: calc(var(--level) * #{calculateRem(16px)}) calculateRem(8px);
+    border: calculateRem(1px) solid transparent;
+    border-radius: ibexa.$ibexa-border-radius;
+    line-height: calculateRem(21px);
     cursor: default;
     outline: none;
 
+    &:not(&--flat) {
+        &::before {
+            content: '';
+            position: absolute;
+            top: calculateRem(-2px);
+            bottom: calculateRem(-2px);
+            inset-inline-start: 0;
+            width: calc(var(--level) * #{calculateRem(16px)});
+            background: repeating-linear-gradient(ibexa.$ibexa-color-dark-300, ibexa.$ibexa-color-dark-300 calculateRem(2px), transparent calculateRem(2px), transparent calculateRem(4px));
+            // Only a line each level: the pixel at 8px of every 16.
+            -webkit-mask-image: repeating-linear-gradient(to right, transparent 0, transparent calculateRem(8px), #000 calculateRem(8px), #000 calculateRem(9px), transparent calculateRem(9px), transparent calculateRem(16px));
+            mask-image: repeating-linear-gradient(to right, transparent 0, transparent calculateRem(8px), #000 calculateRem(8px), #000 calculateRem(9px), transparent calculateRem(9px), transparent calculateRem(16px));
+            pointer-events: none;
+        }
+
+        &::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            inset-inline-start: calc(var(--level) * #{calculateRem(16px)} - #{calculateRem(8px)});
+            width: calculateRem(8px);
+            height: calculateRem(1px);
+            background: repeating-linear-gradient(to right, ibexa.$ibexa-color-dark-300, ibexa.$ibexa-color-dark-300 calculateRem(2px), transparent calculateRem(2px), transparent calculateRem(4px));
+            pointer-events: none;
+        }
+    }
+
     &:hover {
-        background: ibexa.$ibexa-color-light-100;
+        border-color: ibexa.$ibexa-color-light;
+        box-shadow: calculateRem(4px) calculateRem(22px) calculateRem(47px) 0 rgba(ibexa.$ibexa-color-info, 0.05);
     }
 
     &--selected {
-        background: ibexa.$ibexa-color-primary-100;
+        border-color: ibexa.$ibexa-color-light-400;
+        background-color: ibexa.$ibexa-color-light-400;
     }
 
     // Where a drop would land under this item (the parent is lit, the line shows the place).
@@ -180,13 +260,22 @@
 
     // A hidden entry is greyed: it is kept in the tree so that it can be found, shown again, or moved.
     &--muted {
-        color: ibexa.$ibexa-color-dark-400;
+        color: ibexa.$ibexa-color-light-700;
+
+        .masilia-taxonomy-item__icon .ibexa-icon {
+            fill: ibexa.$ibexa-color-light-700;
+        }
     }
 
     &__controls {
         display: inline-flex;
         align-items: center;
     }
+}
+
+// The field's picker has no row of a site above it: the first level has no tick (nothing to hang it on).
+.masilia-picker .masilia-taxonomy-row[data-level='0']::after {
+    display: none;
 }
 
 .masilia-taxonomy-item {
@@ -196,25 +285,59 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: calculateRem(24px);
         height: calculateRem(24px);
         padding: 0;
         border: 0;
         background: none;
-        color: ibexa.$ibexa-color-dark-300;
+        color: ibexa.$ibexa-color-dark;
     }
 
     &__handle {
+        width: calculateRem(20px);
         cursor: grab;
+        color: ibexa.$ibexa-color-dark-300;
     }
 
+    // The triangle of the native toggler (content-tree/_list-item.scss): points right when closed, down when open.
     &__toggle {
+        position: relative;
+        width: calculateRem(16px);
         cursor: pointer;
+
+        &::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            inset-inline-start: 0;
+            width: 0;
+            height: 0;
+            border-style: solid;
+            border-width: calculateRem(4px) 0 calculateRem(4px) calculateRem(6px);
+            border-color: transparent transparent transparent ibexa.$ibexa-color-dark;
+            transform: translateY(-50%);
+        }
+
+        &[aria-expanded='true']::before {
+            border-width: calculateRem(6px) calculateRem(4px) 0 calculateRem(4px);
+            border-color: ibexa.$ibexa-color-dark transparent transparent transparent;
+        }
     }
 
     &__spacer {
         flex: none;
-        width: calculateRem(24px);
+        width: calculateRem(16px);
+    }
+
+    &__icon {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        height: calculateRem(20px);
+        margin-inline-end: calculateRem(4px);
+
+        .ibexa-icon {
+            fill: ibexa.$ibexa-color-dark;
+        }
     }
 
     &__name {
@@ -223,12 +346,14 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-weight: 600;
+        font-size: ibexa.$ibexa-text-font-size-medium;
         color: inherit;
         text-decoration: none;
 
-        &[aria-current='page'] {
-            color: ibexa.$ibexa-color-primary;
+        &:hover,
+        &:focus {
+            color: inherit;
+            text-decoration: none;
         }
     }
 

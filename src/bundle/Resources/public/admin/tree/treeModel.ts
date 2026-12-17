@@ -117,3 +117,26 @@ export function widthFromCookie(cookies: string): number | null {
 
     return match === null ? null : clampWidth(Number(match[1]));
 }
+
+/** Where the folded state of the panel is kept (the native tree keeps its own state; this one is the taxonomy panel's). */
+export const COLLAPSED_KEY = 'masilia-taxonomy-tree-collapsed';
+
+/** Whether the panel was left folded: the stored value is '1'. Anything else (nothing, a failed read) is unfolded. */
+export function collapsedFromStorage(stored: string | null | undefined): boolean {
+    return stored === '1';
+}
+
+/** What Ibexa's own helper gives for a content type: the URL of its icon in the sprite, or null when the type is unknown. */
+export type IconUrlLookup = (identifier: string) => string | null | undefined;
+
+/**
+ * The name of the icon of a content type, as the native tree draws it: the one of the type (the part of its icon address after `#`), or the
+ * one of the fallback (a folder, a file) when Ibexa's helper is not there or does not know the type.
+ */
+export function typeIconName(identifier: string, fallback: string, lookup?: IconUrlLookup): string {
+    const find = lookup ?? ((id: string) => (globalThis as { ibexa?: { helpers?: { contentType?: { getContentTypeIconUrl?: IconUrlLookup } } } }).ibexa?.helpers?.contentType?.getContentTypeIconUrl?.(id));
+    const url = find(identifier);
+    const name = typeof url === 'string' ? url.split('#')[1] : undefined;
+
+    return name !== undefined && name !== '' ? name : fallback;
+}

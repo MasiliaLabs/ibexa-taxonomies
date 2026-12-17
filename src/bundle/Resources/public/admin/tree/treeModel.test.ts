@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ancestorsOf, clampWidth, defaultScope, dropsIntoItself, fill, moveRequestFor, parentsOf, ROOT, searchTerm, widthFromCookie } from './treeModel.ts';
+import { ancestorsOf, clampWidth, collapsedFromStorage, defaultScope, dropsIntoItself, fill, moveRequestFor, parentsOf, ROOT, searchTerm, typeIconName, widthFromCookie } from './treeModel.ts';
 import type { NodeDto } from './types.ts';
 
 const children = (map: Record<string, string[]>) => (id: string): string[] => map[id] ?? [];
@@ -69,4 +69,19 @@ test('the tree opens on the site of the page when the user may read it, else on 
     assert.equal(defaultScope(sites, 'site_c'), 'site_a', 'a site the user may not read is not chosen');
     assert.equal(defaultScope(sites, null), 'site_a');
     assert.equal(defaultScope([], 'site_b'), '', 'a taxonomy without sites has none');
+});
+
+test('the panel is folded only when the stored value says so', () => {
+    assert.equal(collapsedFromStorage('1'), true);
+    assert.equal(collapsedFromStorage('0'), false);
+    assert.equal(collapsedFromStorage(null), false);
+    assert.equal(collapsedFromStorage(undefined), false);
+});
+
+test('the icon of a content type is the name in the address Ibexa gives, else the fallback', () => {
+    const lookup = (id: string): string | null => (id === 'folder' ? '/bundles/ibexaadminui/img/ibexa-icons.svg#folder' : id === 'broken' ? '/x.svg' : null);
+    assert.equal(typeIconName('folder', 'file', lookup), 'folder');
+    assert.equal(typeIconName('taxonomy_entry_topics', 'file', lookup), 'file', 'an unknown type has the fallback');
+    assert.equal(typeIconName('broken', 'file', lookup), 'file', 'an address without a name has the fallback');
+    assert.equal(typeIconName('folder', 'file'), 'file', 'without Ibexa\'s helper (a test, a page without it) the fallback');
 });

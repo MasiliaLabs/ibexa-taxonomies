@@ -4,7 +4,8 @@ import { AdminProviders, Alert, DropdownField, Muted, Spinner } from '@masilia-a
 
 import { createApi } from './api';
 import { TaxonomyTree } from './TaxonomyTree';
-import { ancestorsOf, clampWidth, defaultScope, parentsOf, ROOT, WIDTH_COOKIE, widthFromCookie } from './treeModel';
+import { TreeHeader } from './TreeShell';
+import { ancestorsOf, clampWidth, COLLAPSED_KEY, collapsedFromStorage, defaultScope, parentsOf, ROOT, WIDTH_COOKIE, widthFromCookie } from './treeModel';
 import type { Seed } from './useEntries';
 import { t } from './messages';
 import type { SiteOption, TreeConfig } from './types';
@@ -23,6 +24,23 @@ export function TreeApp({ config }: { config: TreeConfig }): React.ReactElement 
     const [expanded, setExpanded] = useState<string[]>([]);
     const [failed, setFailed] = useState(false);
     const [width, setWidth] = useState<number | null>(() => widthFromCookie(document.cookie));
+    const [collapsed, setCollapsed] = useState<boolean>(() => {
+        try {
+            return collapsedFromStorage(window.localStorage.getItem(COLLAPSED_KEY));
+        } catch {
+            return false;
+        }
+    });
+
+    const toggle = (): void => {
+        const next = !collapsed;
+        setCollapsed(next);
+        try {
+            window.localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0');
+        } catch {
+            // storage is off: the panel simply opens again on the next page
+        }
+    };
 
     useEffect(() => {
         let cancelled = false;
@@ -79,31 +97,47 @@ export function TreeApp({ config }: { config: TreeConfig }): React.ReactElement 
         window.addEventListener('pointerup', stop);
     };
 
+    const header = (
+        <TreeHeader label={config.label} collapsed={false} onToggle={toggle} collapseLabel={t('tree.panel.collapse')} expandLabel={t('tree.panel.expand')} />
+    );
+    // The switches of language and site, under the search (the tree draws them there once it is loaded).
+    const controls = (
+        <>
+            {config.languages.length > 1 ? (
+                <div className="masilia-taxonomy-frame__language">
+                    <DropdownField label={t('tree.language')} hideLabel value={language} options={config.languages.map((item) => ({ value: item.code, label: item.name }))} onChange={setLanguage} />
+                </div>
+            ) : null}
+            {sites.length > 1 ? (
+                <div className="masilia-taxonomy-frame__language">
+                    <DropdownField label={t('tree.site')} hideLabel value={scope} options={sites.map((item) => ({ value: item.scope, label: item.label }))} onChange={setScope} />
+                </div>
+            ) : null}
+        </>
+    );
+
+    if (collapsed) {
+        return (
+            <AdminProviders t={t} className="masilia-taxonomy-react">
+                <div className="masilia-taxonomy-frame masilia-taxonomy-frame--collapsed">
+                    <TreeHeader label={config.label} collapsed onToggle={toggle} collapseLabel={t('tree.panel.collapse')} expandLabel={t('tree.panel.expand')} />
+                </div>
+            </AdminProviders>
+        );
+    }
+
     let body: React.ReactElement;
     if (failed) {
-        body = <Alert type="error" title={t('tree.load_failed')} />;
+        body = <>{header}{controls}<Alert type="error" title={t('tree.load_failed')} /></>;
     } else if (seed === null) {
-        body = <p role="status"><Muted><Spinner label={t('tree.loading')} /> {t('tree.loading')}</Muted></p>;
+        body = <>{header}{controls}<p role="status"><Muted><Spinner label={t('tree.loading')} /> {t('tree.loading')}</Muted></p></>;
     } else {
-        body = <TaxonomyTree key={`${language}:${scope}`} api={api} config={config} seed={seed} language={language} expanded={expanded} />;
+        body = <TaxonomyTree key={`${language}:${scope}`} api={api} config={config} seed={seed} language={language} expanded={expanded} scope={scope} controls={controls} onCollapse={toggle} />;
     }
 
     return (
         <AdminProviders t={t} className="masilia-taxonomy-react">
             <div className="masilia-taxonomy-frame" style={width === null ? undefined : { width }}>
-                <div className="masilia-taxonomy-frame__head">
-                    <h2 className="masilia-taxonomy-frame__title">{config.label}</h2>
-                    {config.languages.length > 1 ? (
-                        <div className="masilia-taxonomy-frame__language">
-                            <DropdownField label={t('tree.language')} hideLabel value={language} options={config.languages.map((item) => ({ value: item.code, label: item.name }))} onChange={setLanguage} />
-                        </div>
-                    ) : null}
-                    {sites.length > 1 ? (
-                        <div className="masilia-taxonomy-frame__language">
-                            <DropdownField label={t('tree.site')} hideLabel value={scope} options={sites.map((item) => ({ value: item.scope, label: item.label }))} onChange={setScope} />
-                        </div>
-                    ) : null}
-                </div>
                 {body}
                 <div className="masilia-taxonomy-frame__resize" role="separator" aria-orientation="vertical" aria-label={t('tree.resize')} onPointerDown={resize} />
             </div>

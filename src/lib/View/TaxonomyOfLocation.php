@@ -28,6 +28,12 @@ final readonly class TaxonomyOfLocation
             if ($this->configuration->getParentLocationRemoteId($name) === $locationRemoteId) {
                 return $name;
             }
+            // The folder of one site of the taxonomy (below the folder of the taxonomy) is a page of the taxonomy too.
+            foreach ($this->configuration->getScopes($name) as $scope) {
+                if ($this->configuration->getScopeFolderRemoteId($name, $scope) === $locationRemoteId) {
+                    return $name;
+                }
+            }
         }
 
         return null;

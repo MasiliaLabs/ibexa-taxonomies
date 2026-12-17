@@ -10,8 +10,11 @@ import {
 } from '@headless-tree/core';
 import type { DragTarget, ItemInstance, TreeInstance } from '@headless-tree/core';
 
-/** The width of one level of a tree, in pixels (the same for the three trees: the content tree, the menu tree and the tree of the field). */
-export const TREE_INDENT = 24;
+import { buttonClassName } from '@masilia-admin-kit/lib';
+import { IconSvg } from '@masilia-admin-kit';
+
+/** The width of one level of a tree, in pixels: the one of the connectors of tree.scss (the dotted lines are drawn from it). */
+export const TREE_INDENT = 16;
 
 /**
  * Brings a focused row into view only when it is out of it. The default of the library puts the row at the top of the page, which moves
@@ -43,12 +46,14 @@ interface TreeShellProps<T> {
     children: ReactNode;
     /** Shown inside the tree, under the rows (an empty tree says what to do) */
     footer?: ReactNode;
+    /** Another class of the frame (the tree of the page has a root row above it: it is moved one level in) */
+    className?: string;
 }
 
 /** The frame of a tree: the element that takes the keys and the drops, and the line that shows where a drop would land. */
-export function TreeShell<T>({ tree, label, children, footer }: TreeShellProps<T>): React.ReactElement {
+export function TreeShell<T>({ tree, label, children, footer, className }: TreeShellProps<T>): React.ReactElement {
     return (
-        <div {...tree.getContainerProps(label)} className="masilia-taxonomy-treebox">
+        <div {...tree.getContainerProps(label)} className={className === undefined ? 'masilia-taxonomy-treebox' : `masilia-taxonomy-treebox ${className}`}>
             {children}
             <div className="masilia-taxonomy-treebox__dropline" style={tree.getDragLineStyle()} aria-hidden="true" />
             {footer}
@@ -80,6 +85,7 @@ export function TreeRowShell<T>({ item, selected = false, muted = false, toggleO
     ];
 
     const props = item.getProps();
+    const level = item.getItemMeta().level;
     const onClick = toggleOnClick
         ? props.onClick
         : (): void => {
@@ -88,7 +94,7 @@ export function TreeRowShell<T>({ item, selected = false, muted = false, toggleO
           };
 
     return (
-        <div {...props} onClick={onClick} className={classes.filter(Boolean).join(' ')} style={{ paddingInlineStart: item.getItemMeta().level * TREE_INDENT }}>
+        <div {...props} onClick={onClick} className={classes.filter(Boolean).join(' ')} data-level={level} style={{ '--level': level } as React.CSSProperties}>
             {children}
         </div>
     );
@@ -105,5 +111,53 @@ export function RowControls({ children }: { children: ReactNode }): React.ReactE
         <span className="masilia-taxonomy-row__controls" onKeyDown={keep} onClick={keep} onDoubleClick={keep}>
             {children}
         </span>
+    );
+}
+
+/** The icon of a row: the one of the content type, as the native tree draws it. */
+export function RowIcon({ name }: { name: string }): React.ReactElement {
+    return (
+        <span className="masilia-taxonomy-item__icon">
+            <IconSvg name={name} size="small-medium" />
+        </span>
+    );
+}
+
+interface TreeHeaderProps {
+    /** The title (the label of the taxonomy) */
+    label: string;
+    collapsed: boolean;
+    onToggle: () => void;
+    /** The options of the tree (the menu with the three dots), when there are some */
+    menu?: ReactNode;
+    /** The text of the button that folds the panel and the one that shows it again */
+    collapseLabel: string;
+    expandLabel: string;
+}
+
+/**
+ * The head of the panel, as the one of Ibexa's content tree: a button that folds the panel, the icon and the title, the menu of the tree.
+ * Folded, only the button stays (with the icon of the tree and a caret that points at the page).
+ */
+export function TreeHeader({ label, collapsed, onToggle, menu = null, collapseLabel, expandLabel }: TreeHeaderProps): React.ReactElement {
+    const toggle = (
+        <button type="button" className={buttonClassName('tertiary', { noText: true, extra: 'masilia-taxonomy-header__toggle' })} aria-expanded={!collapsed} title={collapsed ? expandLabel : collapseLabel} aria-label={collapsed ? expandLabel : collapseLabel} onClick={onToggle}>
+            {collapsed ? <IconSvg name="content-tree" size="small-medium" /> : null}
+            <IconSvg name={collapsed ? 'caret-next' : 'caret-back'} size={collapsed ? 'tiny' : 'small-medium'} />
+        </button>
+    );
+    if (collapsed) {
+        return toggle;
+    }
+
+    return (
+        <div className="masilia-taxonomy-header">
+            {toggle}
+            <h2 className="masilia-taxonomy-header__name" title={label}>
+                <IconSvg name="content-tree" size="small-medium" />
+                {label}
+            </h2>
+            <div className="masilia-taxonomy-header__options">{menu}</div>
+        </div>
     );
 }

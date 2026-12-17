@@ -8,8 +8,8 @@ import { Button, Tag } from '@masilia-admin-kit/ids';
 import type { Api, ApiResult } from './api';
 import { PickerTree } from './PickerTree';
 import { Portal } from './Portal';
-import { ASYNC_FEATURES, dropTargetOf, RowControls, scrollToItem, TreeRowShell, TreeShell, TREE_INDENT } from './TreeShell';
-import { dropsIntoItself, fill, moveRequestFor, ROOT, searchTerm } from './treeModel';
+import { ASYNC_FEATURES, dropTargetOf, RowControls, RowIcon, scrollToItem, TreeHeader, TreeRowShell, TreeShell, TREE_INDENT } from './TreeShell';
+import { dropsIntoItself, fill, moveRequestFor, ROOT, searchTerm, typeIconName } from './treeModel';
 import { isNode, useEntries } from './useEntries';
 import type { Item, Seed } from './useEntries';
 import { t } from './messages';
@@ -22,6 +22,12 @@ interface TaxonomyTreeProps {
     language: string;
     /** The items to open at the start (the ways to the entry of the page) */
     expanded: readonly string[];
+    /** The site the tree shows ('' for a taxonomy without sites): its label names the root row */
+    scope: string;
+    /** What goes under the search: the switches of language and site */
+    controls?: React.ReactNode;
+    /** Folds the panel (the button of the head) */
+    onCollapse: () => void;
 }
 
 type Dialogue = { kind: 'move' | 'delete'; nodes: NodeDto[] } | null;
@@ -34,7 +40,7 @@ const createHref = (config: TreeConfig, locationId: number, language: string): s
  * two to order them; the keyboard drags too), checked for a bulk move or delete, searched, with the names in a language of the admin.
  * Everything it changes goes through the tree API, which applies the permissions and sends the events of the taxonomy service.
  */
-export function TaxonomyTree({ api, config, seed, language, expanded }: TaxonomyTreeProps): React.ReactElement {
+export function TaxonomyTree({ api, config, seed, language, expanded, scope, controls = null, onCollapse }: TaxonomyTreeProps): React.ReactElement {
     const entries = useEntries(api, config.taxonomy, language, seed);
     const canManage = seed.root.canManage;
     const [busy, setBusy] = useState(false);
@@ -145,15 +151,25 @@ export function TaxonomyTree({ api, config, seed, language, expanded }: Taxonomy
         </MoreMenu>
     );
 
+    const allSelected = everyone.length > 0 && selected.length === everyone.length;
+    const options = (
+        <MoreMenu label={t('tree.options')}>
+            {canManage && seed.root.folder !== null ? <PopupMenuItem href={createHref(config, seed.root.folder.locationId, language)} icon="create">{t('action.add')}</PopupMenuItem> : null}
+            {canManage ? <PopupMenuItem onClick={() => tree.setSelectedItems(allSelected ? [] : everyone.map((item) => item.getId()))}>{allSelected ? t('tree.unselect_all') : t('tree.select_all')}</PopupMenuItem> : null}
+            <PopupMenuItem onClick={() => items.forEach((item) => item.isExpanded() && item.collapse())}>{t('tree.collapse_all')}</PopupMenuItem>
+        </MoreMenu>
+    );
+    const entryIcon = typeIconName(config.contentType, 'file');
+    const rootIcon = typeIconName('folder', 'folder');
+    const rootLabel = seed.root.sites.find((site) => site.scope === scope)?.label ?? config.label;
+    const rootCurrent = config.current === 0 && (config.scope ?? '') === scope;
+
     return (
         <div className={`masilia-taxonomy-tree${selected.length > 0 ? ' masilia-taxonomy-tree--selecting' : ''}`} aria-busy={busy}>
+            <TreeHeader label={config.label} collapsed={false} onToggle={onCollapse} collapseLabel={t('tree.panel.collapse')} expandLabel={t('tree.panel.expand')} menu={options} />
             <div className="masilia-taxonomy-tree__tools">
                 <SearchInput value={text} onChange={search} placeholder={t('tree.search')} clearLabel={t('tree.search.clear')} />
-                <span className="masilia-taxonomy-tree__buttons">
-                    {canManage && seed.root.folder !== null ? <a className={buttonClassName('ghost', { noText: true })} href={createHref(config, seed.root.folder.locationId, language)} title={t('action.add')} aria-label={t('action.add')}><IconSvg name="create" size="small" /></a> : null}
-                    {canManage ? <Button type="tertiary" size="small" onClick={() => tree.setSelectedItems(selected.length === everyone.length ? [] : everyone.map((item) => item.getId()))}>{selected.length === everyone.length && everyone.length > 0 ? t('tree.unselect_all') : t('tree.select_all')}</Button> : null}
-                    <Button type="tertiary" size="small" onClick={() => items.forEach((item) => item.isExpanded() && item.collapse())}>{t('tree.collapse_all')}</Button>
-                </span>
+                {controls}
             </div>
 
             {selected.length > 0 ? (
@@ -169,7 +185,8 @@ export function TaxonomyTree({ api, config, seed, language, expanded }: Taxonomy
                 results.length === 0 ? <p><Muted>{t('tree.search.none')}</Muted></p> : (
                     <ul className="masilia-taxonomy-tree__results">
                         {results.map((node) => (
-                            <li key={node.id} className="masilia-taxonomy-row">
+                            <li key={node.id} className="masilia-taxonomy-row masilia-taxonomy-row--flat">
+                                <RowIcon name={entryIcon} />
                                 <a className="masilia-taxonomy-item__name" href={viewHref(config, node)}>{node.name}</a>
                                 {(node.path ?? []).length > 0 ? <Muted>{(node.path ?? []).join(' › ')}</Muted> : null}
                                 {node.hidden ? <Tag type="warning" size="small">{t('tree.hidden')}</Tag> : null}
@@ -178,7 +195,15 @@ export function TaxonomyTree({ api, config, seed, language, expanded }: Taxonomy
                     </ul>
                 )
             ) : (
-                <TreeShell tree={tree} label={config.label} footer={seed.root.nodes.length === 0 ? <p><Muted>{t('tree.empty')}</Muted></p> : null}>
+                <>
+                {seed.root.folder !== null ? (
+                    <div className={`masilia-taxonomy-row masilia-taxonomy-row--flat masilia-taxonomy-row--root${rootCurrent ? ' masilia-taxonomy-row--selected' : ''}`}>
+                        <span className="masilia-taxonomy-item__spacer" />
+                        <RowIcon name={rootIcon} />
+                        <a className="masilia-taxonomy-item__name" href={fill(config.viewUrl, { content: seed.root.folder.contentId, location: seed.root.folder.locationId })} aria-current={rootCurrent ? 'page' : undefined}>{rootLabel}</a>
+                    </div>
+                ) : null}
+                <TreeShell tree={tree} label={config.label} className={seed.root.folder !== null ? 'masilia-taxonomy-treebox--under-root' : undefined} footer={seed.root.nodes.length === 0 ? <p><Muted>{t('tree.empty')}</Muted></p> : null}>
                     {items.map((item) => {
                         const node = item.getItemData();
                         if (!isNode(node)) {
@@ -189,15 +214,14 @@ export function TaxonomyTree({ api, config, seed, language, expanded }: Taxonomy
                             <TreeRowShell key={item.getId()} item={item} muted={node.hidden} selected={node.id === config.current} toggleOnClick={false}>
                                 {canManage ? <span className="masilia-taxonomy-item__handle" role="img" aria-label={t('tree.drag', { name: node.name })}><IconSvg name="drag" size="small" /></span> : <span className="masilia-taxonomy-item__spacer" />}
                                 {node.childCount > 0 ? (
-                                    <button type="button" className="masilia-taxonomy-item__toggle" aria-label={item.isExpanded() ? t('ibexa.expander.label.collapse') : t('ibexa.expander.label.expand')} onClick={() => (item.isExpanded() ? item.collapse() : item.expand())}>
-                                        <IconSvg name={item.isExpanded() ? 'arrow-down' : 'arrow-right'} size="tiny" />
-                                    </button>
+                                    <button type="button" className="masilia-taxonomy-item__toggle" aria-expanded={item.isExpanded()} aria-label={item.isExpanded() ? t('ibexa.expander.label.collapse') : t('ibexa.expander.label.expand')} onClick={() => (item.isExpanded() ? item.collapse() : item.expand())} />
                                 ) : <span className="masilia-taxonomy-item__spacer" />}
                                 {canManage ? (
                                     <RowControls>
                                         <RowCheckbox className="masilia-taxonomy-item__check" checked={item.isSelected()} label={t('tree.select', { name: node.name })} onChange={() => item.toggleSelect()} />
                                     </RowControls>
                                 ) : null}
+                                <RowIcon name={entryIcon} />
                                 <a className="masilia-taxonomy-item__name" href={viewHref(config, node)} aria-current={node.id === config.current ? 'page' : undefined}>{node.name}</a>
                                 {item.isLoading() ? <Spinner label={t('tree.loading')} /> : null}
                                 <span className="masilia-taxonomy-item__badges">
@@ -211,6 +235,7 @@ export function TaxonomyTree({ api, config, seed, language, expanded }: Taxonomy
                         );
                     })}
                 </TreeShell>
+                </>
             )}
 
             {dialogue?.kind === 'delete' ? (
@@ -280,6 +305,7 @@ function MoveDialog({ api, config, language, nodes, onCancel, onMove }: MoveDial
                 api={api}
                 taxonomy={config.taxonomy}
                 language={language}
+                entryType={config.contentType}
                 mode="single"
                 chosen={target === undefined || target === null ? [] : [target.id]}
                 topChosen={target === null}
