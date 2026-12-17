@@ -11,6 +11,6 @@ jobs:
     # The GitHub release (notes from the CHANGELOG, a version with a hyphen is a pre-release), the UPGRADE.md that a breaking change needs,
     # and the comparison of the PHP with the previous version (it stops the release when the version does not allow a break).
     release:
-        uses: MasiliaLabs/ibexa-dev-tools/.github/workflows/release.yml@1.0.5
+        uses: MasiliaLabs/ibexa-dev-tools/.github/workflows/release.yml@1.0.7
         with:
             extensions: curl, dom, gd, intl, pdo_mysql, sodium, xsl

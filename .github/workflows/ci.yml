@@ -7,7 +7,7 @@ on:
 
 jobs:
     php:
-        uses: MasiliaLabs/ibexa-dev-tools/.github/workflows/php.yml@1.0.5
+        uses: MasiliaLabs/ibexa-dev-tools/.github/workflows/php.yml@1.0.7
         with:
             extensions: curl, dom, gd, intl, pdo_mysql, sodium, xsl
 
