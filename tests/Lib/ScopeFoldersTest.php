@@ -9,24 +9,21 @@ use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\LocationService;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Core\Repository\Values\Content\VersionInfo;
-use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Scope\ScopeFolders;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Processor;
 
 final class ScopeFoldersTest extends TestCase
 {
     private function folders(?LocationService $locations = null): ScopeFolders
     {
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => [
+        $processed = ConfigurationFactory::processed([
             'tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group', 'site_c_group']],
             'categories' => 'Categories',
-        ]]]);
-        $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
+        ]);
+        $configuration = new TaxonomyConfiguration($processed['taxonomies'], FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
         $repository = $this->createStub(Repository::class);
         $repository->method('sudo')->willReturnCallback(static fn (callable $callback) => $callback());
 

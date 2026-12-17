@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Masilia\IbexaTaxonomies\Configuration;
 
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyNotInstalled;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\IbexaTaxonomies\Tree\EntryTypeResolver;
@@ -13,13 +12,10 @@ use Masilia\IbexaTaxonomies\Tree\EntryTypeResolver;
 final readonly class TaxonomyConfiguration implements TaxonomyConfigurationInterface
 {
     /**
-     * @param array<string, array{label?: string, register_main_menu?: bool, assigned_content_tab?: bool, parent_location_remote_id?: string, scopes?: list<string>, field_mappings?: array{name?: string, description?: string, image?: string}}> $taxonomies    the settings of each taxonomy, by name
-     * @param array<string, list<string>>                                                                                                                                                                                                          $siteaccessMap the taxonomies of a siteaccess or of a siteaccess group
+     * @param array<string, array{label?: string, register_main_menu?: bool, assigned_content_tab?: bool, parent_location_remote_id?: string, scopes?: list<string>, field_mappings?: array{name?: string, description?: string, image?: string}}> $taxonomies the settings of each taxonomy, by name
      */
     public function __construct(
         private array $taxonomies,
-        private array $siteaccessMap,
-        private SiteAccessServiceInterface $siteAccessService,
         private EntryTypeResolver $entryTypes,
     ) {
     }
@@ -27,26 +23,6 @@ final readonly class TaxonomyConfiguration implements TaxonomyConfigurationInter
     public function getTaxonomies(): array
     {
         return array_keys($this->taxonomies);
-    }
-
-    public function getSiteTaxonomies(): array
-    {
-        $siteAccess = $this->siteAccessService->getCurrent();
-        if ($siteAccess === null) {
-            return $this->getTaxonomies();
-        }
-
-        $names = [];
-        $matched = false;
-        foreach ([$siteAccess->name, ...array_map(strval(...), $siteAccess->groups)] as $scope) {
-            if (isset($this->siteaccessMap[$scope])) {
-                $matched = true;
-                $names = [...$names, ...$this->siteaccessMap[$scope]];
-            }
-        }
-
-        // No rule for this siteaccess: it uses all the taxonomies.
-        return $matched ? array_values(array_intersect($this->getTaxonomies(), $names)) : $this->getTaxonomies();
     }
 
     public function hasTaxonomy(string $taxonomy): bool

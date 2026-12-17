@@ -11,14 +11,12 @@ use Ibexa\Contracts\Core\Repository\LocationService;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use Ibexa\Core\Repository\Values\Content\Content;
 use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Core\Repository\Values\Content\VersionInfo;
 use Ibexa\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Core\Repository\Values\ContentType\FieldDefinitionCollection;
-use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\Contracts\IbexaSites\Site;
 use Masilia\Contracts\IbexaSites\SiteReader;
 use Masilia\Contracts\IbexaSites\SiteStatus;
@@ -30,7 +28,6 @@ use Masilia\IbexaTaxonomies\FieldType\Value;
 use Masilia\IbexaTaxonomies\Scope\ContentScope;
 use Masilia\IbexaTaxonomies\Tree\EntryReader;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Processor;
 
 /** Publishing a content whose field holds an entry of another site is refused, however the content got there. */
 final class AssignmentScopeGuardSubscriberTest extends TestCase
@@ -38,8 +35,8 @@ final class AssignmentScopeGuardSubscriberTest extends TestCase
     /** @param list<int> $entryIds the content is in site A (root 62), its draft has no location when $draft */
     private function publish(array $entryIds, bool $draft = false, string $taxonomy = 'tags', bool $alsoInB = false): void
     {
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']], 'categories' => 'Categories']]]);
-        $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
+        $processed = ConfigurationFactory::processed(['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']], 'categories' => 'Categories']);
+        $configuration = new TaxonomyConfiguration($processed['taxonomies'], FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
 
         $definition = new FieldDefinition(['identifier' => 'taxonomy_field', 'fieldTypeIdentifier' => AssignmentType::IDENTIFIER, 'fieldSettings' => ['taxonomy' => $taxonomy]]);
         $type = new ContentType(['id' => 3, 'identifier' => 'article', 'fieldDefinitions' => new FieldDefinitionCollection([$definition])]);

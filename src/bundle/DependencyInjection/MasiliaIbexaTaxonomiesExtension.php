@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Masilia\Bundle\IbexaTaxonomies\DependencyInjection;
 
+use Ibexa\Bundle\Core\DependencyInjection\Configuration\SiteAccessAware\ConfigurationProcessor;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Extension\Extension;
@@ -93,18 +94,61 @@ final class MasiliaIbexaTaxonomiesExtension extends Extension implements Prepend
         // much goes with it at once.
         $container->setParameter('ibexa.site_access.config.default.masilia_taxonomy.admin_ui.delete_subtree_size_limit', 100);
         // Whether the Solr document of an entry carries the vector of its names and descriptions (needs an embedding model: see the README).
-        // (set unless the project already did, so that its own value wins)
-        if (!$container->hasParameter('ibexa.site_access.config.default.masilia_taxonomy.search.index_embeddings')) {
-            $container->setParameter('ibexa.site_access.config.default.masilia_taxonomy.search.index_embeddings', false);
-        }
+        $container->setParameter('ibexa.site_access.config.default.masilia_taxonomy.search.index_embeddings', false);
         // How many entries are suggested for a text, at most (the suggestions need the setting above).
         $container->setParameter('ibexa.site_access.config.default.masilia_taxonomy.suggestions.limit', 3);
         // The field types whose text says what a content is about (the text sent to the embedding model).
         $container->setParameter('ibexa.site_access.config.default.masilia_taxonomy.suggestions.field_types', ['ibexa_string', 'ibexa_text', 'ibexa_richtext']);
 
         $config = $this->processConfiguration(new Configuration(), $configs);
-        $container->setParameter('masilia_ibexa_taxonomies.taxonomies', $config['taxonomies']);
-        $container->setParameter('masilia_ibexa_taxonomies.landing', $config['landing']);
-        $container->setParameter('masilia_ibexa_taxonomies.siteaccess_taxonomies', $config['siteaccess_taxonomies']);
+        // What each taxonomy is (the root), and the sites that have it (the lists of `system`): see TaxonomyScopes.
+        $container->setParameter('masilia_ibexa_taxonomies.taxonomies', TaxonomyScopes::derive($config));
+
+        // The settings that change from one siteaccess (or group) to the next: read with the ConfigResolver (`masilia_taxonomy.<name>`, as the
+        // ones above), setting by setting, so that a scope that says one leaves the others to its group or to "default". They are set after
+        // the defaults above, so that what a project says wins.
+        $processor = new ConfigurationProcessor($container, 'ibexa.site_access.config');
+        $prefixes = [];
+        foreach ((array) ($config['system'] ?? []) as $scope => $settings) {
+            // The list of taxonomies of a scope is not a setting to resolve for the current siteaccess: it gave the scopes above.
+            $settings = (array) $settings;
+            unset($settings['taxonomies']);
+            foreach (self::leaves($settings, '') as $name => $value) {
+                $processor->getContextualizer()->setContextualParameter('masilia_taxonomy.'.$name, $scope, $value);
+            }
+            foreach ((array) ($settings['landing'] ?? []) as $taxonomy => $page) {
+                $prefix = trim((string) ($page['path_prefix'] ?? ''), '/');
+                if ($prefix !== '') {
+                    $prefixes[$taxonomy][$prefix] = $prefix;
+                }
+            }
+        }
+        // The routes of the pages of the entries: one for each distinct address of a taxonomy, in whatever scope (see LandingRouteLoader).
+        $container->setParameter('masilia_ibexa_taxonomies.landing_prefixes', array_map(array_values(...), $prefixes));
+    }
+
+    /**
+     * The settings of a scope by their dotted names ("landing.topics.path_prefix"); a setting that the scope does not say is left out.
+     *
+     * @param array<string, mixed> $node
+     *
+     * @return array<string, mixed>
+     */
+    private static function leaves(array $node, string $prefix): array
+    {
+        $leaves = [];
+        foreach ($node as $key => $value) {
+            $name = $prefix === '' ? $key : $prefix.'.'.$key;
+            if ($value === null) {
+                continue;
+            }
+            if (\is_array($value) && !array_is_list($value)) {
+                $leaves += self::leaves($value, $name);
+            } else {
+                $leaves[$name] = $value;
+            }
+        }
+
+        return $leaves;
     }
 }

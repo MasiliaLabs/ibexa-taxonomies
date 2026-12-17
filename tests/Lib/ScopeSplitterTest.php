@@ -6,9 +6,7 @@ namespace Masilia\IbexaTaxonomies\Tests\Lib;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use InvalidArgumentException;
-use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
@@ -16,7 +14,6 @@ use Masilia\IbexaTaxonomies\Service\TaxonomyService;
 use Masilia\IbexaTaxonomies\Setup\ScopeSplitter;
 use Masilia\IbexaTaxonomies\Tests\Lib\Tree\InMemoryTree;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /**
@@ -48,8 +45,8 @@ final class ScopeSplitterTest extends TestCase
         foreach ([1 => 2, 2 => 1, 3 => 1, 9 => 1, 50 => 1] as $id => $version) {
             $this->connection->insert('ibexa_content', ['id' => $id, 'current_version' => $version]);
         }
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']], 'categories' => 'Categories']]]);
-        $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
+        $processed = ConfigurationFactory::processed(['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']], 'categories' => 'Categories']);
+        $configuration = new TaxonomyConfiguration($processed['taxonomies'], FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
         $this->tree = new InMemoryTree();
         $gateway = new AssignmentGateway($this->connection);
         $service = new TaxonomyService($this->tree, $this->tree, $gateway, $configuration, new EventDispatcher());

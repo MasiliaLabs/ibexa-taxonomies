@@ -9,12 +9,10 @@ use Ibexa\Contracts\Core\Repository\ContentTypeService;
 use Ibexa\Contracts\Core\Repository\LocationService;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Core\Repository\Values\ContentType\FieldDefinitionCollection;
-use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\Contracts\IbexaSites\Site;
 use Masilia\Contracts\IbexaSites\SiteReader;
 use Masilia\Contracts\IbexaSites\SiteStatus;
@@ -25,7 +23,6 @@ use Masilia\IbexaTaxonomies\Scope\ContentScope;
 use Masilia\IbexaTaxonomies\Service\BulkAssigner;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
-use Symfony\Component\Config\Definition\Processor;
 
 /** An entry of a site is not added to a content of another site. */
 final class BulkAssignerScopeTest extends TestCase
@@ -51,8 +48,8 @@ final class BulkAssignerScopeTest extends TestCase
      */
     private function apply(bool $alsoInSiteOfTheEntry): array
     {
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']]]]]);
-        $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
+        $processed = ConfigurationFactory::processed(['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']]]);
+        $configuration = new TaxonomyConfiguration($processed['taxonomies'], FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
         $locations = $this->createStub(LocationService::class);
         $locations->method('loadLocation')->willReturn(new Location(['id' => 100, 'pathString' => '/1/2/795/100/']));
         // A second location of the content, in the site of the entry (root 62).

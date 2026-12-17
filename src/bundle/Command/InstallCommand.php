@@ -55,6 +55,9 @@ final class InstallCommand extends Command
             $io->error(sprintf('The taxonomy "%s" is not in the configuration of the bundle: add it first, then run this command again.', $taxonomy));
             $io->writeln('config/packages/masilia_ibexa_taxonomies.yaml:');
             $io->writeln(sprintf("\nmasilia_ibexa_taxonomies:\n    taxonomies:\n        %s: %s\n", $taxonomy, $label));
+            if (array_filter((array) $input->getOption('scope'), is_string(...)) !== []) {
+                $io->writeln(sprintf('To give a site its own branch of entries, list the taxonomy under that site: system.<site>.taxonomies: [%s]. Listed under no site, it is shared by all.', $taxonomy));
+            }
 
             return Command::INVALID;
         }

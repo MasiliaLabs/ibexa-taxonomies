@@ -7,26 +7,23 @@ namespace Masilia\IbexaTaxonomies\Tests\Lib;
 use Ibexa\Contracts\Core\Repository\LocationService;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use Ibexa\Core\Repository\Values\Content\Location;
-use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\Contracts\IbexaSites\Site;
 use Masilia\Contracts\IbexaSites\SiteReader;
 use Masilia\Contracts\IbexaSites\SiteStatus;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Scope\ContentScope;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Processor;
 
 final class ContentScopeTest extends TestCase
 {
     private function scope(bool $withSites = true): ContentScope
     {
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => [
+        $processed = ConfigurationFactory::processed([
             'tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']],
             'categories' => 'Categories',
-        ]]]);
-        $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
+        ]);
+        $configuration = new TaxonomyConfiguration($processed['taxonomies'], FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
         $locations = $this->createStub(LocationService::class);
         $locations->method('loadLocation')->willReturnCallback(static fn (int $id): Location => new Location(['id' => $id, 'pathString' => match ($id) {
             100 => '/1/2/62/100/',

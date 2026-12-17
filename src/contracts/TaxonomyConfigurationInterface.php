@@ -10,9 +10,6 @@ interface TaxonomyConfigurationInterface
     /** @return list<string> the names of all the taxonomies */
     public function getTaxonomies(): array;
 
-    /** @return list<string> the names of the taxonomies of the current siteaccess */
-    public function getSiteTaxonomies(): array;
-
     public function hasTaxonomy(string $taxonomy): bool;
 
     /** The label shown in the admin. */

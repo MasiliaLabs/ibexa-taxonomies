@@ -19,7 +19,6 @@ use Ibexa\Contracts\Core\Repository\LocationService;
 use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use Ibexa\Core\Repository\Values\Content\Content;
 use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Core\Repository\Values\Content\VersionInfo;
@@ -27,7 +26,6 @@ use Ibexa\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Core\Repository\Values\ContentType\FieldDefinitionCollection;
 use Ibexa\Core\Search\Common\BackgroundIndexer;
-use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Event\ContentEventsSubscriber;
 use Masilia\IbexaTaxonomies\FieldType\EntryMarkerValue;
@@ -39,7 +37,6 @@ use Masilia\IbexaTaxonomies\Tests\Lib\Tree\InMemoryTree;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Cache\Adapter\TagAwareAdapter;
-use Symfony\Component\Config\Definition\Processor;
 
 /**
  * The parent that the marker field holds follows the location tree: written after a move and a publish, the tree always wins.
@@ -109,8 +106,8 @@ final class EntryParentSyncTest extends TestCase
         $this->contents->method('loadContentByVersionInfo')->willReturnCallback(fn (VersionInfo $version): Content => $this->loaded[$version->getContentInfo()->id]);
         $this->contents->method('loadContentInfo')->willReturnCallback(static fn (int $id): ContentInfo => new ContentInfo(['id' => $id, 'mainLocationId' => $id]));
 
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => 'Tags']]]);
-        $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
+        $processed = ConfigurationFactory::processed(['tags' => 'Tags']);
+        $configuration = new TaxonomyConfiguration($processed['taxonomies'], FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
         $indexer = new class($this->reindexed) implements BackgroundIndexer {
             /** @param list<int> $registered */
             public function __construct(private array &$registered)

@@ -14,12 +14,10 @@ use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentTypeUpdateStruct;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinitionUpdateStruct;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Event\ContentTypeGuardSubscriber;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Processor;
 
 final class ContentTypeGuardSubscriberTest extends TestCase
 {
@@ -37,10 +35,10 @@ final class ContentTypeGuardSubscriberTest extends TestCase
     /** @param array<string, string> $taxonomies */
     private function guardOf(array $taxonomies): ContentTypeGuardSubscriber
     {
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => $taxonomies]]);
+        $processed = ConfigurationFactory::processed($taxonomies);
         $entryTypes = new FakeEntryTypes(['tags' => ['taxonomy_entry_tags']]);
 
-        return new ContentTypeGuardSubscriber(new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), $entryTypes), $entryTypes, $this->types);
+        return new ContentTypeGuardSubscriber(new TaxonomyConfiguration($processed['taxonomies'], $entryTypes), $entryTypes, $this->types);
     }
 
     private function draft(string $identifier): \Ibexa\Contracts\Core\Repository\Values\ContentType\ContentTypeDraft

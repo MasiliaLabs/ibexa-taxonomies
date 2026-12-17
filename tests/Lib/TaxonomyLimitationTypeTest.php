@@ -6,8 +6,6 @@ namespace Masilia\IbexaTaxonomies\Tests\Lib;
 
 use Ibexa\Contracts\Core\Limitation\Type;
 use Ibexa\Contracts\Core\Repository\Values\User\UserReference;
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
-use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntryCreateStruct;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Security\Limitation\TaxonomyLimitation;
@@ -15,7 +13,6 @@ use Masilia\IbexaTaxonomies\Security\Limitation\TaxonomyLimitationType;
 use Masilia\IbexaTaxonomies\Security\TaxonomyTarget;
 use PHPUnit\Framework\TestCase;
 use stdClass;
-use Symfony\Component\Config\Definition\Processor;
 
 final class TaxonomyLimitationTypeTest extends TestCase
 {
@@ -23,8 +20,8 @@ final class TaxonomyLimitationTypeTest extends TestCase
 
     protected function setUp(): void
     {
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']], 'categories' => 'Categories']]]);
-        $this->type = new TaxonomyLimitationType(new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies']))));
+        $processed = ConfigurationFactory::processed(['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']], 'categories' => 'Categories']);
+        $this->type = new TaxonomyLimitationType(new TaxonomyConfiguration($processed['taxonomies'], FakeEntryTypes::conventional(array_keys($processed['taxonomies']))));
     }
 
     public function testATargetEntryOrCreateStructIsJudgedByItsTaxonomy(): void

@@ -19,12 +19,10 @@ use Ibexa\Contracts\Core\Repository\Repository;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\LocationCreateStruct;
 use Ibexa\Core\Base\Exceptions\BadStateException;
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use Ibexa\Core\Repository\Values\Content\ContentCreateStruct;
 use Ibexa\Core\Repository\Values\Content\Location;
 use Ibexa\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Core\Search\Common\BackgroundIndexer;
-use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Event\ContentEventsSubscriber;
 use Masilia\IbexaTaxonomies\Persistence\AssignmentGateway;
@@ -33,7 +31,6 @@ use Masilia\IbexaTaxonomies\Scope\ScopeFolders;
 use Masilia\IbexaTaxonomies\Search\EntryReindexer;
 use Masilia\IbexaTaxonomies\Tests\Lib\Tree\InMemoryTree;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Processor;
 
 /**
  * The events of a taxonomy with a folder per site: folder 1 (path /1/10/), the folder of site A (50), of site B (60), an entry of A (100,
@@ -74,8 +71,8 @@ final class ContentEventsSubscriberScopeTest extends TestCase
         $repository->method('sudo')->willReturnCallback(static fn (callable $callback) => $callback());
         $contents = $this->createStub(ContentService::class);
 
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']]]]]);
-        $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
+        $processed = ConfigurationFactory::processed(['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']]]);
+        $configuration = new TaxonomyConfiguration($processed['taxonomies'], FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
         $indexer = new class implements BackgroundIndexer {
             public function registerContent(PersistenceContentInfo $contentInfo): void
             {

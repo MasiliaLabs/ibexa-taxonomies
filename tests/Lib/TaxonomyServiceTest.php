@@ -40,11 +40,6 @@ final class TaxonomyServiceTest extends TestCase
                 return ['tags', 'categories'];
             }
 
-            public function getSiteTaxonomies(): array
-            {
-                return $this->getTaxonomies();
-            }
-
             public function hasTaxonomy(string $taxonomy): bool
             {
                 return in_array($taxonomy, $this->getTaxonomies(), true);

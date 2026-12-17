@@ -13,16 +13,14 @@ use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\Language;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Contracts\Core\Repository\Values\Content\LocationList;
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
 use Ibexa\Core\Repository\Values\Content\Location as LocationValue;
 use Ibexa\Core\Repository\Values\ContentType\ContentType;
-use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
+use Masilia\IbexaTaxonomies\Tests\Lib\ConfigurationFactory;
 use Masilia\IbexaTaxonomies\Tests\Lib\FakeEntryTypes;
 use Masilia\IbexaTaxonomies\Tree\EntryFactory;
 use Masilia\IbexaTaxonomies\Tree\LocationEntryReader;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Processor;
 
 /**
  * A taxonomy with a folder per site:
@@ -81,8 +79,8 @@ final class ScopedLocationEntryReaderTest extends TestCase
         $repository = $this->createStub(Repository::class);
         $repository->method('sudo')->willReturnCallback(static fn (callable $callback) => $callback());
 
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']]]]]);
-        $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
+        $processed = ConfigurationFactory::processed(['tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']]]);
+        $configuration = new TaxonomyConfiguration($processed['taxonomies'], FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
 
         return new LocationEntryReader($configuration, new EntryFactory($configuration), $locations, $contents, $types, $languages, $repository);
     }

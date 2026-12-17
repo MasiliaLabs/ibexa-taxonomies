@@ -8,6 +8,7 @@ use Ibexa\Contracts\Core\Repository\ContentService;
 use Ibexa\Contracts\Core\Repository\SearchService;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Masilia\Bundle\IbexaTaxonomies\Controller\EntryViewController;
+use Masilia\Bundle\IbexaTaxonomies\Routing\LandingSettings;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyEntryNotFound;
 use Masilia\Contracts\IbexaTaxonomies\ScopeResolverInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
@@ -16,14 +17,13 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
-/** The page of an entry answers on a site that uses the taxonomy: the sites of a scoped taxonomy are its scopes, not the siteaccess list. */
+/** The page of an entry answers on a site that has the taxonomy: the sites that list a scoped one, every site for a shared one. */
 final class EntryViewControllerScopeTest extends TestCase
 {
-    private function controller(bool $scoped, ?string $currentScope, bool $inSiteaccessList): EntryViewController
+    private function controller(bool $scoped, ?string $currentScope, string $prefix = 'tags'): EntryViewController
     {
         $configuration = $this->createStub(TaxonomyConfigurationInterface::class);
         $configuration->method('isScoped')->willReturn($scoped);
-        $configuration->method('getSiteTaxonomies')->willReturn($inSiteaccessList ? ['tags'] : []);
         $scopes = $this->createStub(ScopeResolverInterface::class);
         $scopes->method('currentScope')->willReturn($currentScope);
         $taxonomies = $this->createStub(TaxonomyServiceInterface::class);
@@ -36,7 +36,7 @@ final class EntryViewControllerScopeTest extends TestCase
             $this->createStub(ContentService::class),
             $this->createStub(ConfigResolverInterface::class),
             $scopes,
-            ['tags' => ['path_prefix' => 'tags', 'per_page' => 12]],
+            new LandingSettings(new ArrayConfigResolver(['masilia_taxonomy.landing.tags.path_prefix' => $prefix])),
         );
     }
 
@@ -44,27 +44,36 @@ final class EntryViewControllerScopeTest extends TestCase
     {
         $this->expectException(NotFoundHttpException::class);
         $this->expectExceptionMessage('has no page on this site');
-        // The siteaccess list says yes, the scopes say no: the scopes decide.
-        $this->controller(true, null, true)(new Request(), 'tags', 'solar');
+        $this->controller(true, null)(new Request(), 'tags', 'solar', 'tags');
     }
 
     public function testAScopedTaxonomyIsUsedOnASiteOfItsScopes(): void
     {
         $this->expectException(NotFoundHttpException::class);
         $this->expectExceptionMessage('no entry');
-        $this->controller(true, 'site_a_group', false)(new Request(), 'tags', 'solar');
+        $this->controller(true, 'site_a_group')(new Request(), 'tags', 'solar', 'tags');
     }
 
-    public function testATaxonomyWithoutScopesFollowsTheSiteaccessList(): void
+    public function testAnAddressOfAnotherSiteaccessIsNotAPageHere(): void
     {
-        try {
-            $this->controller(false, null, false)(new Request(), 'tags', 'solar');
-            self::fail('not used here');
-        } catch (NotFoundHttpException $e) {
-            self::assertStringContainsString('has no page on this site', $e->getMessage());
-        }
+        $this->expectException(NotFoundHttpException::class);
+        $this->expectExceptionMessage('has no page on this site');
+        // This site says `tags`: the route of `/themes/..` (another siteaccess's address) is a 404 here.
+        $this->controller(false, null)(new Request(), 'tags', 'solar', 'themes');
+    }
 
+    public function testATaxonomyWithAnEmptyAddressOnThisSiteHasNoPage(): void
+    {
+        $this->expectException(NotFoundHttpException::class);
+        $this->expectExceptionMessage('has no page on this site');
+        $controller = $this->controller(false, null, '');
+        $controller(new Request(), 'tags', 'solar', 'tags');
+    }
+
+    public function testASharedTaxonomyHasItsPageOnEverySite(): void
+    {
+        $this->expectException(NotFoundHttpException::class);
         $this->expectExceptionMessage('no entry');
-        $this->controller(false, null, true)(new Request(), 'tags', 'solar');
+        $this->controller(false, null)(new Request(), 'tags', 'solar', 'tags');
     }
 }

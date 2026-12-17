@@ -6,25 +6,23 @@ namespace Masilia\IbexaTaxonomies\Tests\Lib;
 
 use Ibexa\Core\MVC\Symfony\SiteAccess;
 use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
-use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\Contracts\IbexaSites\CurrentSite;
 use Masilia\Contracts\IbexaSites\Site;
 use Masilia\Contracts\IbexaSites\SiteStatus;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use Masilia\IbexaTaxonomies\Scope\ScopeResolver;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Processor;
 
 final class ScopeResolverTest extends TestCase
 {
     private function configuration(): TaxonomyConfiguration
     {
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => [
+        $processed = ConfigurationFactory::processed([
             'tags' => ['label' => 'Tags', 'scopes' => ['site_group', 'mattcch_group']],
             'categories' => 'Categories',
-        ]]]);
+        ]);
 
-        return new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
+        return new TaxonomyConfiguration($processed['taxonomies'], FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
     }
 
     /** @param list<string> $groups */

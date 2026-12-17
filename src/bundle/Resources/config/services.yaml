@@ -13,8 +13,6 @@ services:
     Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration:
         arguments:
             $taxonomies: '%masilia_ibexa_taxonomies.taxonomies%'
-            $siteaccessMap: '%masilia_ibexa_taxonomies.siteaccess_taxonomies%'
-            $siteAccessService: '@Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface'
             $entryTypes: '@Masilia\IbexaTaxonomies\Tree\EntryTypeResolver'
     Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface: '@Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration'
 
@@ -279,7 +277,9 @@ services:
 
     Masilia\Bundle\IbexaTaxonomies\Routing\LandingRouteLoader:
         arguments:
-            $landing: '%masilia_ibexa_taxonomies.landing%'
+            $prefixes: '%masilia_ibexa_taxonomies.landing_prefixes%'
         tags: ['routing.loader']
+
+    Masilia\Bundle\IbexaTaxonomies\Routing\LandingSettings: ~
 
     Masilia\Bundle\IbexaTaxonomies\Twig\LandingExtension: ~

@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace Masilia\IbexaTaxonomies\Tests\Lib\Tree;
 
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
-use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
+use Masilia\IbexaTaxonomies\Tests\Lib\ConfigurationFactory;
 use Masilia\IbexaTaxonomies\Tests\Lib\FakeEntryTypes;
 use Masilia\IbexaTaxonomies\Tree\EntryFactory;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Processor;
 
 final class EntryFactoryTest extends TestCase
 {
@@ -18,8 +16,8 @@ final class EntryFactoryTest extends TestCase
 
     protected function setUp(): void
     {
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => ['tags' => 'Tags']]]);
-        $this->factory = new EntryFactory(new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies']))));
+        $processed = ConfigurationFactory::processed(['tags' => 'Tags']);
+        $this->factory = new EntryFactory(new TaxonomyConfiguration($processed['taxonomies'], FakeEntryTypes::conventional(array_keys($processed['taxonomies']))));
     }
 
     public function testTheContentGivesTheEntry(): void

@@ -7,8 +7,6 @@ namespace Masilia\IbexaTaxonomies\Tests\Lib;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Ibexa\Contracts\Core\Repository\PermissionResolver;
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
-use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\Contracts\IbexaTaxonomies\Exception\InvalidTaxonomyEntry;
 use Masilia\Contracts\IbexaTaxonomies\ScopeResolverInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
@@ -19,7 +17,6 @@ use Masilia\IbexaTaxonomies\Security\Limitation\TaxonomyLimitationType;
 use Masilia\IbexaTaxonomies\Service\TaxonomyService;
 use Masilia\IbexaTaxonomies\Tests\Lib\Tree\InMemoryTree;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Processor;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
 /** A taxonomy with entries per site: the scope of the siteaccess is the default, an entry stays in its scope. */
@@ -40,11 +37,11 @@ final class ScopedTaxonomyServiceTest extends TestCase
     {
         $this->connection = $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         $connection->executeStatement('CREATE TABLE masilia_taxonomy_assignments (id INTEGER PRIMARY KEY AUTOINCREMENT, entry_id INT NOT NULL, content_id INT NOT NULL, version_no INT NOT NULL, field_id INT NOT NULL)');
-        $processed = (new Processor())->processConfiguration(new Configuration(), [['taxonomies' => [
+        $processed = ConfigurationFactory::processed([
             'tags' => ['label' => 'Tags', 'scopes' => ['site_a_group', 'site_b_group']],
             'categories' => 'Categories',
-        ]]]);
-        $this->configuration = $configuration = new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
+        ]);
+        $this->configuration = $configuration = new TaxonomyConfiguration($processed['taxonomies'], FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
         // The reader and the writer are one object: the same tree.
         $this->tree = $tree = new InMemoryTree();
         $this->service = new TaxonomyService($tree, $tree, new AssignmentGateway($connection), $configuration, new EventDispatcher(), null, $this->resolver());

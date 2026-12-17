@@ -58,40 +58,58 @@ It creates the content type group `Taxonomy`, the section `taxonomies`, the cont
 
 ```yaml
 masilia_ibexa_taxonomies:
-    taxonomies:
-        tags: Tags                          # name: label, or name: { label, parent_location_remote_id, field_mappings }
+    taxonomies:                             # WHAT each taxonomy is, written once, the same everywhere (the admin, the CLI and every site)
+        tags: Tags                          # name: label, or name: { label, parent_location_remote_id, field_mappings, ... }
         categories: Categories
-    landing:                                # a page per entry: /tags/<identifier>
-        tags: { path_prefix: tags }
-    siteaccess_taxonomies:                  # for the front pages of a taxonomy without `scopes`: by siteaccess or group; a siteaccess without rule uses all
-        mattcch_group: [tags]
+    system:                                 # what changes from one siteaccess (or siteaccess group) to the next; `default` is for all
+        default:
+            landing:                        # FRONT: a page per entry: /tags/<identifier>
+                tags: { path_prefix: tags, per_page: 12 }
+            search: { index_embeddings: false }
+        site_fr_group:
+            landing: { tags: { path_prefix: sujets } }     # another address on this site (an empty one: no page there)
+        mattcch_group:
+            taxonomies: [tags]              # WHICH taxonomies this site has: its own branch of `tags`; listed nowhere (or under `default`): shared
 ```
 
-Per taxonomy, besides the label: `register_main_menu` (the admin menu item, default true) and `assigned_content_tab` (default true). Siteaccess-aware settings (`ibexa.site_access.config.<scope>.masilia_taxonomy.*`): `admin_ui.contents_limit` (page size of the *Content* tab, 100), `admin_ui.delete_subtree_size_limit` (an entry with this many entries in its subtree or more is not deleted from the tree or the REST API, 100), `search.index_embeddings` (false), `suggestions.limit` (3) and `suggestions.field_types` (`ibexa_string`, `ibexa_text`, `ibexa_richtext`: the fields whose text is compared).
+Per taxonomy, besides the label: `register_main_menu` (the admin menu item, default true) and `assigned_content_tab` (default true). Which siteaccess reads what:
+
+| Setting (under `system.<siteaccess or group>`) | Used by | Default |
+| --- | --- | --- |
+| `landing.<taxonomy>.path_prefix`, `landing.<taxonomy>.per_page` | the page of an entry on a **front** siteaccess (`masilia_taxonomy_path_url` too); an empty `path_prefix` is no page there | no page; 12 per page |
+| `taxonomies` (a list of names, among the ones defined at the root) | **all**: the taxonomies this site has. A taxonomy listed under a site has its own branch of entries there; listed under no site, or under `default`, it is shared by all. Never `default` and a site together | shared |
+| `admin_ui.contents_limit`, `admin_ui.delete_subtree_size_limit` | the **admin** siteaccesses: page size of the *Content* tab; an entry with this many entries in its subtree or more is not deleted from the tree or the REST API | 100, 100 |
+| `suggestions.limit`, `suggestions.field_types` | the **admin** content form (*Suggest*, the assistant): how many entries, and the fields (`ibexa_string`, `ibexa_text`, `ibexa_richtext`) whose text is compared | 3 |
+| `search.index_embeddings` | **all**: read when a content is indexed, whatever siteaccess saves it; the index is shared by the sites, so say it under `default` | false |
+
+An admin siteaccess has no site: it reads the sites the user may read (the policies decide), so the definitions at the root `taxonomies` and the data are the same for every siteaccess, and the admin and the CLI read the lists of all the sites at once. The settings above are read for the current siteaccess, then for its groups, then `default`.
 
 `field_mappings` names the fields of the content type that carry `name` and, optionally, `description` and `image` (defaults: the fields of those names).
 
 ## Entries per site (scopes)
 
-By default a taxonomy is global: every site shares its entries. Give a taxonomy `scopes` and each site has **its own branch**: one folder per site below the folder of the taxonomy (`Tags / <site> / entries`), and the identifier of an entry is free in its site, not in the taxonomy.
+By default a taxonomy is shared: every site has the same entries. List a taxonomy under a site (`system.<site>.taxonomies`) and that site has **its own branch**: one folder per site below the folder of the taxonomy (`Tags / <site> / entries`), and the identifier of an entry is free in its site, not in the taxonomy. The sites of a taxonomy are the ones that list it (the *scopes* below); there is no other key.
 
 ```yaml
 masilia_ibexa_taxonomies:
     taxonomies:
-        tags:
-            label: Tags
-            scopes: [site_group, mattcch_group]   # identifiers of the sites (masilia/ibexa-sites), or any key that you resolve yourself
+        tags: Tags
+    system:
+        site_group:    { taxonomies: [tags] }      # identifiers of the sites (masilia/ibexa-sites), or any key that you resolve yourself
+        mattcch_group: { taxonomies: [tags] }
 ```
 
-- `masilia:taxonomies:install tags [--scope=<site>]…` makes the folders (`taxonomy_<name>_<site>_folder`); without `--scope` it makes one for each scope of the configuration. An entry is made in the folder of a site (or below an entry of it), never directly in the folder of the taxonomy: the folder of a site is not an entry and is not the parent of its top entries.
+A taxonomy listed under `default` and under a site fails when the container is built, and so does a name that is not defined at the root.
+
+- `masilia:taxonomies:install tags [--scope=<site>]…` makes the folders (`taxonomy_<name>_<site>_folder`); without `--scope` it makes one for each site that lists it. An entry is made in the folder of a site (or below an entry of it), never directly in the folder of the taxonomy: the folder of a site is not an entry and is not the parent of its top entries.
 - **Which site is the current one**: `Masilia\Contracts\IbexaSites\CurrentSite` when `masilia/ibexa-sites` is installed, else the siteaccess and its groups. On a front site the lists, the lookup by identifier and the landing pages (`/tags/<identifier>`) see that site's entries only. An **admin siteaccess has no site, whichever site it belongs to**: there the site comes from what the user may read (the policies decide, as in Ibexa's own taxonomy), so the lists show every site the user may read, the tree has a *Site* switch when they may read several, and the menu item of a user of one site opens that site's folder. `loadEntryByIdentifier`, `loadRoots`, `loadAllEntries`, `countAllEntries` take an optional `$scope`; `TaxonomyEntry::$scope` is the site of an entry (null: a global taxonomy, or an entry in no site yet).
-- **Permissions follow the site**: the values of the *Taxonomy* limitation are `tags` (every site) or `tags:<site>` (one site), validated against the configuration; a role of one site passes a check on the taxonomy as a whole (it sees the taxonomy) but not one on another site's entries. Give the editors of a site `masilia_taxonomy/read|manage` limited to `tags:<site>` **and** the content policies `create`/`edit`/`publish`/`remove` with a *Subtree* limitation on the folder of the site, so that the native forms agree (Ibexa has no siteaccess limitation on content). The host of this repository does it in the migration `307`.
+- **Permissions follow the site**: the values of the *Taxonomy* limitation are `tags` (every site) or `tags:<site>` (one site), validated against the configuration; a role of one site passes a check on the taxonomy as a whole (it sees the taxonomy) but not one on another site's entries. Give the editors of a site `masilia_taxonomy/read|manage` limited to `tags:<site>` **and** the content policies `create`/`edit`/`publish`/`remove` with a *Subtree* limitation on the folder of the site, so that the native forms agree (Ibexa has no siteaccess limitation on content). To keep the editors of a site from **reading** the entries of the other sites in Ibexa's own views, give them `content/read` and `content/versionread` with a *Subtree* limitation on the same folders (a role of its own: a limitation on the *assignment* of a role such as "Editor" is ANDed with all its policies, and policies of different roles add up). The host of this repository does it in the migrations `307` (write) and `310` (read).
 - In the content form the picker offers the entries of the site of the content (found through `masilia/ibexa-sites` from its location), and adding an entry of another site to a content through the bulk assignment is refused. A content with a location in several sites may carry the entries of each: the picker offers all of them (labelled with their site) and has a *Site* switch.
 - **Menu**: the taxonomies are a **Taxonomies** section of the Content menu (like Settings), one item per taxonomy the user may read.
 - An entry cannot move, or be ordered, into another site. `masilia:taxonomies:check` reports an entry in no site folder, and identifiers that are twice in a site.
 - **A content takes the entries of its own site**: the picker, the tree, the search and the suggestions of the content form offer only that site's entries (the widget sends the site of the content), the assistant and the REST API take an optional `scope` when they create an entry, and publishing a content whose field holds an entry of another site is refused, whatever the way in. A content that is in no registered site, and an entry that is in none yet (before the split), are left alone.
 - **Entries in the wrong taxonomy** (a vocabulary that mixed two kinds of entries): `masilia:taxonomies:move-entries <map.yml> [--dry-run]`, with a list such as `{ from: tags:summit, to: formats, scope: mattcch_group }` (a copy in the other taxonomy, the contents follow in the field of that taxonomy, the original goes) or `{ from: categories:policy, into: topics:policy, scope: mattcch_group }` (a merge). An entry with a parent can only be merged (`into`), `--user=<login>` (default `admin`) says who makes the changes. The type of each content must have a field for the target taxonomy; run it again and what was moved is not found. To rename a taxonomy, change its key in the configuration, then update (migration) the entry type and its marker setting, the fields and the folders; the guard on the marker accepts it because the old name is no longer configured.
-- **Moving a global taxonomy to sites**: configure the `scopes`, run `masilia:taxonomies:install`, then `masilia:taxonomies:split-by-scope <taxonomy> [--dry-run]`. For each site it copies the entries its contents use (with the entries above them: identifier, names, descriptions, image) into the site's folder and gives the contents the copy, in every version. The originals stay, so nothing is lost; run it again and it finds the copies. Contents in no site are reported and keep the original. When satisfied, `--purge-legacy` deletes the originals that nothing uses. Take a backup of the database first, and run `ibexa:reindex` afterwards (the contents concerned are handed to the indexer).
+- **Moving a global taxonomy to sites**: list the taxonomy under the sites, run `masilia:taxonomies:install`, then `masilia:taxonomies:split-by-scope <taxonomy> [--dry-run]`. For each site it copies the entries its contents use (with the entries above them: identifier, names, descriptions, image) into the site's folder and gives the contents the copy, in every version. The originals stay, so nothing is lost; run it again and it finds the copies. Contents in no site are reported and keep the original. When satisfied, `--purge-legacy` deletes the originals that nothing uses. Take a backup of the database first, and run `ibexa:reindex` afterwards (the contents concerned are handed to the indexer).
 
 ## Embeddings (suggestions)
 
@@ -108,8 +126,10 @@ ibexa:
                     field_suffix: '1536_dv'        # the Solr dynamic field "*_1536_dv" (the suffix carries "_dv")
                     embedding_provider: masilia_ai
             default_embedding_model: masilia
-parameters:
-    ibexa.site_access.config.default.masilia_taxonomy.search.index_embeddings: true
+masilia_ibexa_taxonomies:
+    system:
+        default:
+            search: { index_embeddings: true }
 ```
 
 Then run `php bin/console ibexa:reindex`: each entry gets the vector of its names and descriptions (kept in `cache.app` by the hash of the text, so a reindex calls the provider only for new text; a failing call is logged and leaves that entry without a vector). The suggestions come from `POST /api/masilia/taxonomies/tree/<taxonomy>/suggest` (used by the *Suggest* button) and from the assistant capability `taxonomy.suggest`. The query is a `EmbeddingQuery` with the value `Masilia\Contracts\IbexaTaxonomies\Search\EntryEmbedding` and the sort clause `EntrySimilarity` (Ibexa OSS has no concrete embedding query of its own).

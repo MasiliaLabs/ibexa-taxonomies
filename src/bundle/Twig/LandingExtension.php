@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Masilia\Bundle\IbexaTaxonomies\Twig;
 
 use Masilia\Bundle\IbexaTaxonomies\Routing\LandingRouteLoader;
+use Masilia\Bundle\IbexaTaxonomies\Routing\LandingSettings;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
@@ -18,11 +18,9 @@ use Twig\TwigFunction;
  */
 final class LandingExtension extends AbstractExtension
 {
-    /** @param array<string, array{path_prefix: string, per_page: int}> $landing */
     public function __construct(
         private readonly UrlGeneratorInterface $urls,
-        #[Autowire(param: 'masilia_ibexa_taxonomies.landing')]
-        private readonly array $landing,
+        private readonly LandingSettings $landing,
     ) {
     }
 
@@ -33,10 +31,11 @@ final class LandingExtension extends AbstractExtension
 
     public function url(TaxonomyEntry $entry): ?string
     {
-        if (!isset($this->landing[$entry->taxonomy])) {
+        $prefix = $this->landing->prefixOf($entry->taxonomy);
+        if ($prefix === null) {
             return null;
         }
 
-        return $this->urls->generate(LandingRouteLoader::ROUTE_PREFIX.$entry->taxonomy, ['identifier' => $entry->identifier]);
+        return $this->urls->generate(LandingRouteLoader::routeName($entry->taxonomy, $prefix), ['identifier' => $entry->identifier]);
     }
 }

@@ -4,21 +4,18 @@ declare(strict_types=1);
 
 namespace Masilia\IbexaTaxonomies\Tests\Lib;
 
-use Ibexa\Core\MVC\Symfony\SiteAccess\SiteAccessServiceInterface;
-use Masilia\Bundle\IbexaTaxonomies\DependencyInjection\Configuration;
 use Masilia\Contracts\IbexaTaxonomies\Exception\TaxonomyNotInstalled;
 use Masilia\IbexaTaxonomies\Configuration\TaxonomyConfiguration;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Config\Definition\Processor;
 
 final class TaxonomyConfigurationTest extends TestCase
 {
     /** @param array<string, mixed> $config */
     private function configuration(array $config, ?FakeEntryTypes $entryTypes = null): TaxonomyConfiguration
     {
-        $processed = (new Processor())->processConfiguration(new Configuration(), [$config]);
+        $processed = ConfigurationFactory::processed($config['taxonomies'] ?? null);
 
-        return new TaxonomyConfiguration($processed['taxonomies'], [], $this->createStub(SiteAccessServiceInterface::class), $entryTypes ?? FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
+        return new TaxonomyConfiguration($processed['taxonomies'], $entryTypes ?? FakeEntryTypes::conventional(array_keys($processed['taxonomies'])));
     }
 
     public function testThePlainLabelShapeStillWorksAndTheDefaultsApply(): void
