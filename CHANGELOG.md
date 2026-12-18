@@ -4,11 +4,16 @@ All notable changes to `masilia/ibexa-taxonomies` are documented here. The forma
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
 ### Changed
 - The entries of a taxonomy field are **tags**: the design system's chips in the content form (with their delete button) and, read only, in the view of a content (the Classification block no longer shows a bulleted list).
 - The actions of the field (*Suggest*, *Other suggestions*, *Add an entry*, *Add all*) are buttons, not plain text.
 - The picker of the field and the *Move* dialog of the tree open in a **modal** instead of a side panel.
 - Creating an entry from the field shows a spinner: a pending tag with the name, then the new tag pops in; *Suggest* shows a spinner too.
+- The delete button of a chip has an accessible name (`ibexa.chip.delete-btn.label`, in English and French), and the field is locked while an entry is being created, so the choice made meanwhile is kept.
+- The view of a content shows the entries of a taxonomy field in a `div` of chips, no longer in a `ul` / `li` list: a theme or a stylesheet that targeted that list must follow (markup, not API).
+- The shared workflows of the repository are pinned to `ibexa-dev-tools` 1.0.7.
 
 ## [0.1.0] - 2026-12-17
 
@@ -36,5 +41,6 @@ First release: taxonomies (tags, categories, topics…) for Ibexa OSS 5.0, with 
 - **Rules kept for you**: copy, a second location, moving an entry out of its taxonomy's folder, and switching the entry type off as container are refused; sending an entry to the trash removes the assignments of its subtree; a hidden entry stays valid on the contents that use it.
 - Translations in English and French.
 
-[Unreleased]: https://github.com/MasiliaLabs/ibexa-taxonomies/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/MasiliaLabs/ibexa-taxonomies/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/MasiliaLabs/ibexa-taxonomies/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/MasiliaLabs/ibexa-taxonomies/releases/tag/0.1.0
