@@ -7,6 +7,16 @@
 
 Taxonomies (tags, categories) for Ibexa OSS 5. **An entry is a content item**: one container content type per taxonomy (it carries the field `masilia_taxonomy_entry`), and the hierarchy is the **location tree** under one folder per taxonomy. There is no table of entries: the content tree is the single source of truth, so the content browser, the permissions, the languages and the versions of Ibexa work on entries as on any content. A field type gives the entries to other contents.
 
+Taken on a demo site with made-up data. Click a picture to see it full size.
+
+<table>
+  <tr>
+    <td width="33%"><a href="docs/images/content-tab.png"><img src="docs/images/content-tab.png" alt="The Topics taxonomy in the admin: the tree of entries on the left, and on the right the Content tab of the entry Energy with the two articles that use it"></a><br><sub>The tree of a taxonomy and the contents that use an entry.</sub></td>
+    <td width="33%"><a href="docs/images/field.png"><img src="docs/images/field.png" alt="The Classification part of an article form: the entries of the Topics and Format fields as tags, with the Change, Suggest and Add an entry buttons"></a><br><sub>The field in the content form.</sub></td>
+    <td width="33%"><a href="docs/images/picker.png"><img src="docs/images/picker.png" alt="The Choose entries dialog: a search box and the tree of Topics with Energy and Solar ticked"></a><br><sub>The picker of a field.</sub></td>
+  </tr>
+</table>
+
 ## What you get
 
 - **A taxonomy tree in the admin**, in the look of the content tree: search, language and site switches, drag and drop, bulk move and delete, a *Content* tab with the contents that use an entry. [Details](docs/reference.md#features)
