@@ -4,6 +4,9 @@ All notable changes to `masilia/ibexa-taxonomies` are documented here. The forma
 
 ## [Unreleased]
 
+### Fixed
+- The rows of the taxonomy tree have the height of the native content tree (33 px): the "more" button made each row 52 px high.
+
 ## [0.2.0] - 2026-12-18
 
 ### Changed

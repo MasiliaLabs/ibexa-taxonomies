@@ -201,7 +201,8 @@
     display: flex;
     align-items: center;
     gap: calculateRem(2px);
-    min-height: calculateRem(31px);
+    // 33px as a native row: its 31px label plus the 1px border on each side.
+    min-height: calculateRem(33px);
     margin: calculateRem(2px);
     padding-block: 0;
     padding-inline: calc(var(--level) * #{calculateRem(16px)}) calculateRem(8px);
@@ -270,6 +271,17 @@
     &__controls {
         display: inline-flex;
         align-items: center;
+
+        // Compact as the small action buttons of the native tree: the "more" button of the kit is a full-size ghost button (52 x 50px), which
+        // made every row 52px high instead of 33px. The buttons are 30px high (the 1px border each side leaves 28px), so a row stays at its 33px.
+        .ibexa-btn {
+            height: calculateRem(30px);
+            padding-block: calculateRem(4px);
+        }
+
+        .masilia-kit-more__toggle {
+            padding-inline: calculateRem(7px);
+        }
     }
 }
 
