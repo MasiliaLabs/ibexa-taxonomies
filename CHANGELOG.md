@@ -4,9 +4,14 @@ All notable changes to `masilia/ibexa-taxonomies` are documented here. The forma
 
 ## [Unreleased]
 
-### Changed
+## [0.3.0] - 2026-12-18
+
+### Added
 - The picker of the field in the content form shows the icon of the entries, as the tree does.
-- The *Taxonomies* tab of a content shows each field as a card: the entries as chips with their icon and the names of their parents, each a link to the entry, the label of the taxonomy and the number of entries.
+- The *Taxonomies* tab of a content shows each field as a section: the entries as chips with their icon and the names of their parents, each a link to the entry, with the label of the taxonomy and the number of entries.
+
+### Changed
+- A shorter README, with screenshots; the detail is in `docs/` (reference, configuration, sites, embeddings, permissions).
 
 ### Fixed
 - The rows of the taxonomy tree have the height of the native content tree (33 px): the "more" button made each row 52 px high.
@@ -48,6 +53,7 @@ First release: taxonomies (tags, categories, topics…) for Ibexa OSS 5.0, with 
 - **Rules kept for you**: copy, a second location, moving an entry out of its taxonomy's folder, and switching the entry type off as container are refused; sending an entry to the trash removes the assignments of its subtree; a hidden entry stays valid on the contents that use it.
 - Translations in English and French.
 
-[Unreleased]: https://github.com/MasiliaLabs/ibexa-taxonomies/compare/0.2.0...HEAD
+[Unreleased]: https://github.com/MasiliaLabs/ibexa-taxonomies/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/MasiliaLabs/ibexa-taxonomies/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/MasiliaLabs/ibexa-taxonomies/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/MasiliaLabs/ibexa-taxonomies/releases/tag/0.1.0

@@ -71,6 +71,7 @@ Then add a field of type `masilia_taxonomy_entry_assignment` (setting `taxonomy:
 
 | Package version | PHP | Ibexa |
 | --- | --- | --- |
+| `0.3` | 8.3+ | 5.0 |
 | `0.2` | 8.3+ | 5.0 |
 | `0.1` | 8.3+ | 5.0 |
 
