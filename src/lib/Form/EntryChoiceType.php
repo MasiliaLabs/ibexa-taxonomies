@@ -8,6 +8,7 @@ use Closure;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\MVC\Symfony\Security\Authorization\Attribute;
 use Masilia\Contracts\IbexaSites\SiteReader;
+use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\Contracts\IbexaTaxonomies\Value\TaxonomyEntry;
 use Masilia\IbexaTaxonomies\FieldType\Value;
@@ -36,6 +37,7 @@ final class EntryChoiceType extends AbstractType
         private readonly TranslatorInterface $translator,
         private readonly ConfigResolverInterface $configResolver,
         private readonly ?SiteReader $sites = null,
+        private readonly ?TaxonomyConfigurationInterface $configuration = null,
     ) {
     }
 
@@ -130,6 +132,8 @@ final class EntryChoiceType extends AbstractType
         // More than one site: the picker of the field has a switch between them.
         $scopes = array_values(array_filter($this->scopesOf($options), \is_string(...)));
         $view->vars['sites'] = \count($scopes) > 1 ? array_map(fn (string $scope): array => ['scope' => $scope, 'label' => $this->siteLabel($scope)], $scopes) : [];
+        // The content type of the entries, for their icon in the picker.
+        $view->vars['content_type'] = $options['taxonomy'] !== '' && $this->configuration?->hasEntryType($options['taxonomy']) === true ? $this->configuration->getContentType($options['taxonomy']) : '';
         $view->vars['max_entries'] = $options['maxEntries'];
         $view->vars['language_code'] = $options['languageCode'];
         // The "Suggest" button: the entries are indexed with vectors (masilia_taxonomy.search.index_embeddings), and the user may assign.

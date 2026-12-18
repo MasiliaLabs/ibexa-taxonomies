@@ -11,9 +11,12 @@ Taken on a demo site with made-up data. Click a picture to see it full size.
 
 <table>
   <tr>
-    <td width="33%"><a href="docs/images/content-tab.png"><img src="docs/images/content-tab.png" alt="The Topics taxonomy in the admin: the tree of entries on the left, and on the right the Content tab of the entry Energy with the two articles that use it"></a><br><sub>The tree of a taxonomy and the contents that use an entry.</sub></td>
-    <td width="33%"><a href="docs/images/field.png"><img src="docs/images/field.png" alt="The Classification part of an article form: the entries of the Topics and Format fields as tags, with the Change, Suggest and Add an entry buttons"></a><br><sub>The field in the content form.</sub></td>
-    <td width="33%"><a href="docs/images/picker.png"><img src="docs/images/picker.png" alt="The Choose entries dialog: a search box and the tree of Topics with Energy and Solar ticked"></a><br><sub>The picker of a field.</sub></td>
+    <td width="50%"><a href="docs/images/content-tab.png"><img src="docs/images/content-tab.png" alt="The Topics taxonomy in the admin: the tree of entries on the left, and on the right the Content tab of the entry Energy with the two articles that use it"></a><br><sub>The tree of a taxonomy and the contents that use an entry.</sub></td>
+    <td width="50%"><a href="docs/images/tab.png"><img src="docs/images/tab.png" alt="The Taxonomies tab of an article: the entries of the Topics and Format fields as chips with an icon, the parents in grey, each linking to its entry"></a><br><sub>The taxonomies of a content, as links to the entries.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><a href="docs/images/field.png"><img src="docs/images/field.png" alt="The Classification part of an article form: the entries of the Topics and Format fields as tags, with the Change, Suggest and Add an entry buttons"></a><br><sub>The field in the content form.</sub></td>
+    <td width="50%"><a href="docs/images/picker.png"><img src="docs/images/picker.png" alt="The Choose entries dialog: a search box and the tree of Topics, each entry with its icon, Energy and Solar ticked"></a><br><sub>The picker of a field.</sub></td>
   </tr>
 </table>
 

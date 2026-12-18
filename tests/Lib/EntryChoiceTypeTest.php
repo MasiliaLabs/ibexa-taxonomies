@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Masilia\IbexaTaxonomies\Tests\Lib;
 
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
+use Masilia\Contracts\IbexaTaxonomies\TaxonomyConfigurationInterface;
 use Masilia\Contracts\IbexaTaxonomies\TaxonomyServiceInterface;
 use Masilia\IbexaTaxonomies\FieldType\Value;
 use Masilia\IbexaTaxonomies\Form\EntryChoiceType;
@@ -21,7 +22,7 @@ final class EntryChoiceTypeTest extends TestCase
     private array $asked = [];
 
     /** @param array<string, mixed> $options */
-    private function view(array $options, bool $granted = true, bool $embeddings = false): \Symfony\Component\Form\FormView
+    private function view(array $options, bool $granted = true, bool $embeddings = false, ?TaxonomyConfigurationInterface $configuration = null): \Symfony\Component\Form\FormView
     {
         $authorization = $this->createStub(AuthorizationCheckerInterface::class);
         $authorization->method('isGranted')->willReturn($granted);
@@ -36,7 +37,7 @@ final class EntryChoiceTypeTest extends TestCase
         });
 
         $factory = Forms::createFormFactoryBuilder()
-            ->addExtension(new PreloadedExtension([new EntryChoiceType($taxonomies, $authorization, $translator, $config)], []))
+            ->addExtension(new PreloadedExtension([new EntryChoiceType($taxonomies, $authorization, $translator, $config, null, $configuration)], []))
             ->getFormFactory();
 
         return $factory->create(EntryChoiceType::class, new Value([]), $options + ['taxonomy' => 'tags'])->createView();
@@ -51,6 +52,16 @@ final class EntryChoiceTypeTest extends TestCase
         self::assertSame(3, $view->vars['max_entries']);
         self::assertSame('fre-FR', $view->vars['language_code']);
         self::assertTrue($view->vars['can_create']);
+    }
+
+    public function testTheViewCarriesTheContentTypeOfTheEntriesForTheirIcon(): void
+    {
+        $configuration = $this->createStub(TaxonomyConfigurationInterface::class);
+        $configuration->method('hasEntryType')->willReturn(true);
+        $configuration->method('getContentType')->willReturn('taxonomy_entry_tags');
+
+        self::assertSame('taxonomy_entry_tags', $this->view([], configuration: $configuration)->vars['content_type']);
+        self::assertSame('', $this->view([])->vars['content_type'], 'no configuration: no type, the picker draws the icon of a file');
     }
 
     public function testThePickerOffersTheEntriesOfTheSiteOfTheContent(): void

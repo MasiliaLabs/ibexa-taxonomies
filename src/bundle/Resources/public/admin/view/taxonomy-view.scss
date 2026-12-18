@@ -1,9 +1,112 @@
 // The entries of a taxonomy field in the view of a content, as tags: the same chip as the content form (the design system's own rules,
 // the partial the kit uses), read only.
 @use '@ids-assets/scss/chips';
+@use '@ibexa-admin-ui/src/bundle/Resources/public/scss/custom' as ibexa;
+@use '@ibexa-admin-ui/src/bundle/Resources/public/scss/functions/calculate.rem' as *;
 
 .masilia-taxonomy-tags {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
+}
+
+// The "Taxonomies" tab of a content: a card per field, the entries as chips that link to the entry.
+.masilia-taxonomy-groups {
+    display: flex;
+    flex-direction: column;
+}
+
+// The tab already has its frame: the fields are told apart by a line, not by boxes in a box.
+.masilia-taxonomy-group {
+    padding: calculateRem(20px) 0;
+
+    &:first-child {
+        padding-top: 0;
+    }
+
+    &:last-child {
+        padding-bottom: 0;
+    }
+
+    & + & {
+        border-top: calculateRem(1px) solid ibexa.$ibexa-color-light-500;
+    }
+
+    &__header {
+        display: flex;
+        align-items: baseline;
+        gap: calculateRem(12px);
+        margin-bottom: calculateRem(12px);
+    }
+
+    &__title {
+        margin: 0;
+        font-size: calculateRem(16px);
+        font-weight: 700;
+        color: ibexa.$ibexa-color-dark;
+    }
+
+    // The taxonomy the field draws from, as a small label.
+    &__taxonomy {
+        padding: calculateRem(1px) calculateRem(8px);
+        border-radius: calculateRem(10px);
+        background: ibexa.$ibexa-color-light-300;
+        font-size: calculateRem(12px);
+        color: ibexa.$ibexa-color-dark-400;
+    }
+
+    &__count {
+        margin-left: auto;
+        font-size: calculateRem(12px);
+        color: ibexa.$ibexa-color-dark-400;
+    }
+
+    &__empty {
+        margin: 0;
+        color: ibexa.$ibexa-color-dark-400;
+    }
+}
+
+.masilia-taxonomy-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calculateRem(8px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.masilia-taxonomy-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: calculateRem(6px);
+    padding: calculateRem(4px) calculateRem(12px) calculateRem(4px) calculateRem(8px);
+    border: calculateRem(1px) solid ibexa.$ibexa-color-dark-300;
+    border-radius: calculateRem(16px);
+    background: ibexa.$ibexa-color-white;
+    color: ibexa.$ibexa-color-dark;
+    font-size: calculateRem(14px);
+    text-decoration: none;
+
+    &__icon {
+        fill: ibexa.$ibexa-color-dark-400;
+    }
+
+    &__ancestor {
+        color: ibexa.$ibexa-color-dark-400;
+    }
+}
+
+a.masilia-taxonomy-chip {
+    &:hover {
+        border-color: ibexa.$ibexa-color-primary;
+        background: ibexa.$ibexa-color-primary-100;
+        color: ibexa.$ibexa-color-dark;
+        text-decoration: none;
+    }
+
+    &:focus-visible {
+        outline: calculateRem(2px) solid ibexa.$ibexa-color-primary;
+        outline-offset: calculateRem(2px);
+    }
 }

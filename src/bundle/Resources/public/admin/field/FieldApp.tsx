@@ -16,6 +16,8 @@ import { slugify } from '../js/slug.js';
 export interface FieldConfig {
     api: string;
     taxonomy: string;
+    /** The content type of the entries, for their icon in the picker (empty: the icon of a file) */
+    contentType?: string;
     rootEntryId: number;
     /** The site of the content, of a taxonomy that has entries per site; null: the one of the siteaccess */
     scope?: string | null;
@@ -308,6 +310,7 @@ export function FieldApp({ config, select }: { config: FieldConfig; select: HTML
                             taxonomy={config.taxonomy}
                             language={languageOf(config)}
                             rootEntryId={config.rootEntryId}
+                            entryType={config.contentType === '' ? undefined : config.contentType}
                             mode={max === 1 ? 'single' : 'multiple'}
                             chosen={picking.map((entry) => entry.id)}
                             // A hidden entry is not offered, but one already on the content can be taken off; the limit greys the rest.

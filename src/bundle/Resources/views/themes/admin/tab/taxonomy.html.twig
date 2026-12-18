@@ -1,17 +1,31 @@
 {% trans_default_domain 'masilia_ibexa_taxonomies' %}
 
-<div class="ibexa-details">
+{# The entries of the content, field by field: one card per field, the entries as chips (the same as in the form), each a link to the entry. #}
+<div class="masilia-taxonomy-groups">
     {% for group in taxonomy_groups %}
-        <section class="ibexa-details__item">
-            <h3 class="ibexa-details__item-title">{{ group.name }} <small class="text-muted">({{ group.taxonomy }})</small></h3>
+        <section class="masilia-taxonomy-group">
+            <header class="masilia-taxonomy-group__header">
+                <h3 class="masilia-taxonomy-group__title">{{ group.name }}</h3>
+                {% if group.label|lower != group.name|lower %}<span class="masilia-taxonomy-group__taxonomy">{{ group.label }}</span>{% endif %}
+                <span class="masilia-taxonomy-group__count">{{ group.count }}</span>
+            </header>
             {% if group.entries is empty %}
-                <p class="text-muted">{{ 'tab.empty'|trans }}</p>
+                <p class="masilia-taxonomy-group__empty">{{ 'tab.empty'|trans }}</p>
             {% else %}
-                <ul class="list-unstyled">
+                <ul class="masilia-taxonomy-chips">
                     {% for entry in group.entries %}
                         <li>
-                            {% for ancestor in masilia_taxonomy_path(entry)|slice(0, -1) %}{{ ancestor.getName }} › {% endfor %}<strong>{{ entry.getName }}</strong>
-                            {% if can_manage|default(false) %}{% endif %}
+                            {% set label %}
+                                {% if group.icon %}<svg class="ibexa-icon ibexa-icon--small masilia-taxonomy-chip__icon" aria-hidden="true"><use xlink:href="{{ group.icon }}"></use></svg>{% endif %}
+                                <span class="masilia-taxonomy-chip__label">
+                                    {% for ancestor in entry.ancestors %}<span class="masilia-taxonomy-chip__ancestor">{{ ancestor }} ›</span> {% endfor %}<strong>{{ entry.name }}</strong>
+                                </span>
+                            {% endset %}
+                            {% if entry.locationId is not null %}
+                                <a class="masilia-taxonomy-chip" href="{{ path('ibexa.content.view', { contentId: entry.contentId, locationId: entry.locationId }) }}" aria-label="{{ 'tab.open'|trans({ '%name%': entry.name }) }}">{{ label }}</a>
+                            {% else %}
+                                <span class="masilia-taxonomy-chip">{{ label }}</span>
+                            {% endif %}
                         </li>
                     {% endfor %}
                 </ul>

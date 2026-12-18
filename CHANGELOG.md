@@ -4,6 +4,10 @@ All notable changes to `masilia/ibexa-taxonomies` are documented here. The forma
 
 ## [Unreleased]
 
+### Changed
+- The picker of the field in the content form shows the icon of the entries, as the tree does.
+- The *Taxonomies* tab of a content shows each field as a card: the entries as chips with their icon and the names of their parents, each a link to the entry, the label of the taxonomy and the number of entries.
+
 ### Fixed
 - The rows of the taxonomy tree have the height of the native content tree (33 px): the "more" button made each row 52 px high.
 
